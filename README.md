@@ -11,7 +11,8 @@ Initial implementation. Screenshots, clipboard behavior, focus across Spaces, an
 
 ## Features
 
-- **⇧⌘1:** a floating scratchpad with editable text cards, clipboard import, Copy, Copy & Clear, and pins.
+- **⇧⌘1:** a translucent, notification-style scratchpad. A fresh writing card opens above a scrollable stack, with two saved cards visible and older cards fading at the edge.
+- Copy from the lower-right icon, clear with the hover cross, and recover notes from the top card’s restore menu. Click a saved card’s text to edit it. Use ⌘N for a fresh note; right-click for clipboard import, Keep, and Copy & Clear.
 - **⇧⌘2:** select a screen region, run local LightOnOCR-3-1B through MLX, and copy the completed result.
 - Customizable shortcuts in Settings, with conflict handling.
 - Unpinned notes clear after seven days without editing or copying; recover them for another seven days. Pinned and actively edited notes stay.

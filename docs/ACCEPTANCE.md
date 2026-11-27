@@ -3,6 +3,8 @@
 Automated core tests and complete bundle compilation do not establish interactive behavior. Before the first release, check:
 
 - First launch, both default hotkeys, recording replacements, collisions, and restoration after an unavailable replacement.
+- Notification-style cards follow system light/dark appearance and Reduce Transparency. Two history cards remain visible before the stack fades; scrolling reaches all older notes. Hover crosses clear without overlapping text; each copy icon works independently; the restore menu opens from the writing card.
+- A fresh writing card focuses on every opening; ⌘N starts another note; clicking a saved note edits it without renewing its expiry until text changes.
 - Notes focus immediately; typing, Unicode, paste, copy, pin, recovery, dismissal, and relaunch persistence.
 - Seven-day expiry/recovery semantics; actively edited and pinned notes remain; empty drafts disappear.
 - Screen permission grant/denial, Escape cancellation, repeated capture, Retina and non-Retina displays, monitors arranged above/left, and unplugged displays.
