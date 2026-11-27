@@ -1,0 +1,47 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Core tests and app compilation
+        run: swift test
+      - name: Validate scripts and metadata
+        run: |
+          for script in scripts/*.sh; do bash -n "$script"; done
+          plutil -lint Support/Info.plist
+          python3 -m py_compile scripts/prepare-mlx.py scripts/audit-bundle.py
+      - name: Cache pinned MLX downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/upstream
+            .cache/release
+            .cache/Cmlx.xcframework.zip
+          key: mlx-0.31.3-lm-3.31.3-arm64
+      - name: Build complete app, including OCR
+        run: scripts/build-app.sh
+      - name: Audit portable bundle
+        run: python3 scripts/audit-bundle.py build/Pipit.app
+      - name: Package development app
+        run: ditto -c -k --sequesterRsrc --keepParent build/Pipit.app build/Pipit-development-arm64.zip
+      - name: Upload development build
+        uses: actions/upload-artifact@v7
+        with:
+          name: Pipit-development-arm64
+          path: build/Pipit-development-arm64.zip
+          retention-days: 7

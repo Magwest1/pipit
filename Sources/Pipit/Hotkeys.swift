@@ -1,0 +1,89 @@
+import AppKit
+import Carbon
+
+struct KeyBinding: Codable, Equatable {
+    var key: UInt32
+    var modifiers: UInt32
+    var label: String
+    static let capture = KeyBinding(key: UInt32(kVK_ANSI_2), modifiers: UInt32(cmdKey | shiftKey), label: "⇧⌘2")
+    static let notes = KeyBinding(key: UInt32(kVK_ANSI_1), modifiers: UInt32(cmdKey | shiftKey), label: "⇧⌘1")
+}
+
+@MainActor final class Hotkeys {
+    private var references: [EventHotKeyRef] = []
+    private var handler: EventHandlerRef?
+    var action: ((UInt32) -> Void)?
+    init() {
+        var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+            guard let event, let context else { return OSStatus(eventNotHandledErr) }
+            var id = EventHotKeyID()
+            let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                                          nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
+            guard status == noErr else { return status }
+            let owner = Unmanaged<Hotkeys>.fromOpaque(context).takeUnretainedValue()
+            MainActor.assumeIsolated { owner.action?(id.id) }
+            return noErr
+        }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &handler)
+    }
+    func binding(_ id: UInt32) -> KeyBinding {
+        if let data = UserDefaults.standard.data(forKey: "hotkey.\(id)"),
+           let binding = try? JSONDecoder().decode(KeyBinding.self, from: data) { return binding }
+        return id == 1 ? .notes : .capture
+    }
+    func register() throws {
+        references.forEach { UnregisterEventHotKey($0) }; references = []
+        for id: UInt32 in [1, 2] {
+            let binding = binding(id)
+            var ref: EventHotKeyRef?
+            let status = RegisterEventHotKey(binding.key, binding.modifiers,
+                                            EventHotKeyID(signature: 0x50697074, id: id),
+                                            GetApplicationEventTarget(), 0, &ref)
+            guard status == noErr, let ref else {
+                throw NSError(domain: "Pipit", code: Int(status), userInfo: [NSLocalizedDescriptionKey:
+                    "Shortcut \(binding.label) is unavailable. Choose another in Settings."])
+            }
+            references.append(ref)
+        }
+    }
+    func set(_ value: KeyBinding, id: UInt32) throws {
+        guard value != binding(id == 1 ? 2 : 1) else {
+            throw NSError(domain: "Pipit", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose different shortcuts for notes and OCR."])
+        }
+        let old = binding(id)
+        UserDefaults.standard.set(try JSONEncoder().encode(value), forKey: "hotkey.\(id)")
+        do { try register() }
+        catch {
+            UserDefaults.standard.set(try? JSONEncoder().encode(old), forKey: "hotkey.\(id)")
+            try? register(); throw error
+        }
+    }
+}
+
+final class ShortcutButton: NSButton {
+    var onRecord: ((KeyBinding) -> Void)?
+    private var recording = false
+    private var oldTitle = ""
+    override var acceptsFirstResponder: Bool { true }
+    override func mouseDown(with event: NSEvent) {
+        oldTitle = title; recording = true; title = "Press shortcut…"; window?.makeFirstResponder(self)
+    }
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard recording else { return super.performKeyEquivalent(with: event) }
+        keyDown(with: event); return true
+    }
+    override func keyDown(with event: NSEvent) {
+        guard recording else { super.keyDown(with: event); return }
+        if event.keyCode == UInt16(kVK_Escape) { recording = false; title = oldTitle; return }
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard flags.contains(.command) || flags.contains(.control) || flags.contains(.option) else { NSSound.beep(); return }
+        var modifiers: UInt32 = 0
+        var label = ""
+        for (flag, mask, symbol): (NSEvent.ModifierFlags, Int, String) in [
+            (.control, controlKey, "⌃"), (.option, optionKey, "⌥"), (.shift, shiftKey, "⇧"), (.command, cmdKey, "⌘")
+        ] { if flags.contains(flag) { modifiers |= UInt32(mask); label += symbol } }
+        label += event.charactersIgnoringModifiers?.uppercased() ?? "Key \(event.keyCode)"
+        recording = false; title = oldTitle
+        onRecord?(KeyBinding(key: UInt32(event.keyCode), modifiers: modifiers, label: label))
+    }
+}
