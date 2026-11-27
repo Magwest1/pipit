@@ -90,7 +90,7 @@ struct NotesView: View {
                            if store.editing == note.id { store.editing = nil }
                        }, onSubmit: {
                            if store.submit(note.id) { requestFocus(store.composerID) }
-                       })
+                       }, onDismiss: dismiss, onCopy: { store.touch(note.id) })
     }
 }
 

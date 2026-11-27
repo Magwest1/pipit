@@ -13,6 +13,8 @@ struct NoteTextEditor: NSViewRepresentable {
     let onBeginEditing: () -> Void
     let onEndEditing: () -> Void
     let onSubmit: () -> Void
+    var onDismiss: (() -> Void)?
+    var onCopy: (() -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeNSView(context: Context) -> NoteEditorScrollView {
@@ -65,6 +67,8 @@ struct NoteTextEditor: NSViewRepresentable {
         view.onBeginEditing = onBeginEditing
         view.onEndEditing = onEndEditing
         view.onSubmit = onSubmit
+        view.onDismiss = onDismiss
+        view.onCopy = onCopy
         if let token = focusRequest, coordinator.appliedFocus != token {
             DispatchQueue.main.async { [weak view, weak coordinator] in
                 guard let view, let coordinator, coordinator.owner.focusRequest == token,
@@ -102,6 +106,8 @@ final class NoteEditorTextView: NSTextView {
     var onBeginEditing: (() -> Void)?
     var onEndEditing: (() -> Void)?
     var onSubmit: (() -> Void)?
+    var onDismiss: (() -> Void)?
+    var onCopy: (() -> Void)?
     var placeholder = "" { didSet { needsDisplay = true } }
     private var noteID: UUID?
 
@@ -120,6 +126,11 @@ final class NoteEditorTextView: NSTextView {
         }
         needsDisplay = true
     }
+    override func copy(_ sender: Any?) {
+        let hasSelection = selectedRange().length > 0
+        super.copy(sender)
+        if hasSelection { onCopy?() }
+    }
     override func becomeFirstResponder() -> Bool {
         let accepted = super.becomeFirstResponder()
         if accepted { onBeginEditing?() }
@@ -134,13 +145,40 @@ final class NoteEditorTextView: NSTextView {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         return modifiers == .command && (event.keyCode == 36 || event.keyCode == 76) && !hasMarkedText()
     }
+    private func handleCommand(_ event: NSEvent) -> Bool {
+        if isSubmit(event) { onSubmit?(); return true }
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        // Menu-bar apps may have no main Edit menu. Keep standard shortcuts local.
+        if modifiers == .command {
+            switch key {
+            case "a": selectAll(nil)
+            case "c": copy(nil)
+            case "x": cut(nil)
+            case "v": paste(nil)
+            case "z": if undoManager?.canUndo == true { undoManager?.undo() }
+            default: return false
+            }
+            return true
+        }
+        if modifiers == [.command, .shift], key == "z" {
+            if undoManager?.canRedo == true { undoManager?.redo() }
+            return true
+        }
+        return false
+    }
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if window?.firstResponder === self, isSubmit(event) { onSubmit?(); return true }
+        if window?.firstResponder === self, handleCommand(event) { return true }
         return super.performKeyEquivalent(with: event)
     }
     override func keyDown(with event: NSEvent) {
-        if isSubmit(event) { onSubmit?(); return }
+        if event.keyCode == 53 && !hasMarkedText(), let onDismiss { onDismiss(); return }
+        if handleCommand(event) { return }
         super.keyDown(with: event)
+    }
+    override func cancelOperation(_ sender: Any?) {
+        if !hasMarkedText(), let onDismiss { onDismiss() }
+        else { super.cancelOperation(sender) }
     }
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)

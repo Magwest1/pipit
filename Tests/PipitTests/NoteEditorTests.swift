@@ -36,6 +36,12 @@ final class NoteEditorTests: XCTestCase {
         XCTAssertEqual(firstCount, 0)
         XCTAssertTrue(second.performKeyEquivalent(with: command))
         XCTAssertEqual(secondCount, 1)
+        second.synchronize(text: "Select this note", noteID: UUID())
+        let select = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+            timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "a",
+            charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0))
+        XCTAssertTrue(second.performKeyEquivalent(with: select))
+        XCTAssertEqual(second.selectedRange(), NSRange(location: 0, length: 16))
         let shift = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .shift,
             timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "\r",
             charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))

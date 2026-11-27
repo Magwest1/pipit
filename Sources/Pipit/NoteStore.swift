@@ -73,6 +73,10 @@ import PipitCore
         guard let i = notes.firstIndex(where: { $0.id == id }) else { return }
         notes[i].text = text; notes[i].lastUsed = Date(); save()
     }
+    func touch(_ id: UUID) {
+        guard let i = notes.firstIndex(where: { $0.id == id && $0.clearedAt == nil }) else { return }
+        notes[i].lastUsed = Date(); save()
+    }
     func pin(_ id: UUID) {
         guard let i = notes.firstIndex(where: { $0.id == id }) else { return }
         notes[i].pinned.toggle(); notes[i].lastUsed = Date(); save()
