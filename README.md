@@ -11,8 +11,8 @@ Initial implementation. Screenshots, clipboard behavior, focus across Spaces, an
 
 ## Features
 
-- **⇧⌘1:** a translucent, notification-style scratchpad. A fresh writing card opens above a scrollable stack, with two saved cards visible and older cards fading at the edge.
-- Copy from the lower-right icon, clear with the hover cross, and recover notes from the top card’s restore menu. Click a saved card’s text to edit it. Use ⌘N for a fresh note; right-click for clipboard import, Keep, and Copy & Clear.
+- **⇧⌘1:** a wider, translucent scratchpad anchored at the top right of the current screen. A fresh writing card opens above a scrollable stack, with two saved cards visible and older cards fading at the edge.
+- Hover a card to reveal its larger floating controls: copy at the lower right, a clear cross, and the writing card’s restore menu at the upper right. Controls use native Liquid Glass on macOS 26 and later. Click a saved card’s text to edit it. Use ⌘N for a fresh note; right-click for clipboard import, Keep, and Copy & Clear.
 - **⇧⌘2:** select a screen region, run local LightOnOCR-3-1B through MLX, and copy the completed result.
 - Customizable shortcuts in Settings, with conflict handling.
 - Unpinned notes clear after seven days without editing or copying; recover them for another seven days. Pinned and actively edited notes stay.

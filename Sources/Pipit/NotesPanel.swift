@@ -1,6 +1,11 @@
 import AppKit
 import SwiftUI
 
+enum NotePanelLayout {
+    static let width: CGFloat = 500
+    static let height: CGFloat = 504
+}
+
 final class ScratchPanel: NSPanel {
     var onNewNote: (() -> Void)?
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -20,7 +25,7 @@ final class ScratchPanel: NSPanel {
     private var outside: Any?
     init(store: NoteStore) {
         self.store = store
-        panel = ScratchPanel(contentRect: NSRect(x: 0, y: 0, width: 404, height: 504),
+        panel = ScratchPanel(contentRect: NSRect(x: 0, y: 0, width: NotePanelLayout.width, height: NotePanelLayout.height),
                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
         panel.title = "Pipit Notes"
@@ -44,7 +49,8 @@ final class ScratchPanel: NSPanel {
         store.beginSession()
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         if let frame = screen?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: frame.midX - panel.frame.width / 2, y: frame.midY - panel.frame.height / 2))
+            panel.setFrameOrigin(NSPoint(x: max(frame.minX, frame.maxX - panel.frame.width - 8),
+                                        y: max(frame.minY, frame.maxY - panel.frame.height - 8)))
         }
         panel.makeKeyAndOrderFront(nil)
         if outside == nil {

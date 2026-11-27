@@ -25,7 +25,7 @@ struct NotesView: View {
                                         edit: { store.edit(note.id) }, copyAndClear: { store.copy(note.id, clear: true) })
                     }
                 }
-                .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 40)
+                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
             .frame(height: 276)
@@ -34,10 +34,11 @@ struct NotesView: View {
                                        .init(color: .black, location: 0.84),
                                        .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
             }
+            .padding(.horizontal, -10)
             .accessibilityLabel("Saved notes")
         }
         .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 18)
-        .frame(width: 404, height: 504, alignment: .top)
+        .frame(width: NotePanelLayout.width, height: NotePanelLayout.height, alignment: .top)
         .onExitCommand(perform: dismiss)
         .onAppear { focused = store.composerID }
         .onChange(of: store.composerID) { _, id in focused = id }
@@ -50,74 +51,98 @@ struct NotesView: View {
 
     private func composer(_ note: Note) -> some View {
         NoteCardSurface {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Spacer()
-                    Menu {
-                        if cleared.isEmpty { Text("No recently cleared notes") }
-                        else {
-                            ForEach(cleared) { old in
-                                Button(preview(old.text)) { store.restore(old.id) }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "clock.arrow.circlepath").frame(width: 24, height: 24)
-                    }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                    .foregroundStyle(.secondary)
-                    .help("Restore a recently cleared note")
-                    .accessibilityLabel("Restore a recently cleared note")
+            ZStack(alignment: .topLeading) {
+                if note.text.isEmpty {
+                    Text("Write a note…").foregroundStyle(.secondary.opacity(0.8))
+                        .padding(.leading, 5).padding(.top, 1).allowsHitTesting(false)
                 }
-                .frame(height: 22)
-                ZStack(alignment: .topLeading) {
-                    if note.text.isEmpty {
-                        Text("Write a note…").foregroundStyle(.tertiary)
-                            .padding(.leading, 5).padding(.top, 1).allowsHitTesting(false)
-                    }
-                    TextEditor(text: Binding(get: {
-                        store.notes.first { $0.id == note.id }?.text ?? ""
-                    }, set: { store.update(note.id, text: $0) }))
-                        .scrollContentBackground(.hidden)
-                        .focused($focused, equals: note.id)
-                        .accessibilityLabel("Write a note")
-                }
-                .font(.system(size: 15))
-                .frame(maxHeight: .infinity)
-                HStack {
-                    if let error = store.error {
-                        Text(error).font(.caption2).foregroundStyle(.red).lineLimit(2)
-                            .textSelection(.enabled).help(error)
-                    } else if note.pinned {
-                        Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 4)
-                    CopyNoteButton(text: note.text) { store.copy(note.id) }
-                }
-                .frame(height: 22)
+                TextEditor(text: Binding(get: {
+                    store.notes.first { $0.id == note.id }?.text ?? ""
+                }, set: { store.update(note.id, text: $0) }))
+                    .scrollContentBackground(.hidden)
+                    .focused($focused, equals: note.id)
+                    .accessibilityLabel("Write a note")
             }
-            .padding(.horizontal, 18).padding(.vertical, 12)
+            .font(.system(size: 17))
+            .padding(.horizontal, 13).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(height: 184)
-        .padding(.horizontal, 10)
         .overlay(alignment: .topLeading) {
-            ClearNoteButton { store.clear(note.id); store.newDraft() }.padding(.leading, 5).offset(y: -5)
+            ClearNoteButton { store.clear(note.id); store.newDraft() }.padding(8)
         }
+        .overlay(alignment: .topTrailing) {
+            Button(action: showRestoreMenu) { NoteControlGlyph(symbol: "clock.arrow.circlepath") }
+                .buttonStyle(.plain)
+                .help("Restore a recently cleared note").accessibilityLabel("Restore a recently cleared note")
+                .modifier(HoverControlVisibility()).padding(8)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            CopyNoteButton(text: note.text) { store.copy(note.id) }.padding(8)
+        }
+        .overlay(alignment: .bottomLeading) {
+            if let error = store.error {
+                Text(error).font(.caption2).foregroundStyle(.red).lineLimit(2)
+                    .padding(12).padding(.trailing, 42).help(error)
+            } else if note.pinned {
+                Button { store.pin(note.id) } label: { NoteControlGlyph(symbol: "pin.fill") }
+                    .buttonStyle(.plain).help("Unpin note").accessibilityLabel("Unpin note")
+                    .modifier(HoverControlVisibility()).padding(8)
+            }
+        }
+        .modifier(CardHover())
+        .padding(.horizontal, 10)
         .contextMenu {
             Button("New Note", systemImage: "square.and.pencil") { store.newDraft() }
             Button("Add Clipboard", systemImage: "doc.on.clipboard") {
                 if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty { store.newDraft(text) }
             }
+            Menu("Recently Cleared", systemImage: "clock.arrow.circlepath") { restoreItems }
             Divider()
             Button(note.pinned ? "Unpin" : "Keep", systemImage: note.pinned ? "pin.slash" : "pin") { store.pin(note.id) }
             Button("Copy & Clear", systemImage: "doc.on.doc") { store.copy(note.id, clear: true); store.newDraft() }
                 .disabled(note.text.isEmpty)
         }
-        .modifier(HoverClearVisibility())
+        .accessibilityAction(named: Text("Copy note")) { store.copy(note.id) }
         .accessibilityAction(named: Text("Clear note")) { store.clear(note.id); store.newDraft() }
+    }
+    private func showRestoreMenu() {
+        let menu = NSMenu()
+        let actions = RestoreMenuActions { store.restore($0) }
+        if cleared.isEmpty {
+            let empty = NSMenuItem(title: "No recently cleared notes", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            menu.addItem(empty)
+        } else {
+            for note in cleared {
+                let item = NSMenuItem(title: preview(note.text), action: #selector(RestoreMenuActions.restore(_:)), keyEquivalent: "")
+                item.target = actions; item.representedObject = note.id
+                menu.addItem(item)
+            }
+        }
+        _ = withExtendedLifetime(actions) {
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
+    }
+    @ViewBuilder private var restoreItems: some View {
+        if cleared.isEmpty { Text("No recently cleared notes") }
+        else {
+            ForEach(cleared) { old in
+                Button(preview(old.text)) { store.restore(old.id) }
+            }
+        }
     }
     private func preview(_ text: String) -> String {
         let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? "Empty note"
         return line.count > 54 ? String(line.prefix(54)) + "…" : line
+    }
+}
+
+@MainActor private final class RestoreMenuActions: NSObject {
+    private let action: (UUID) -> Void
+    init(action: @escaping (UUID) -> Void) { self.action = action }
+    @objc func restore(_ item: NSMenuItem) {
+        if let id = item.representedObject as? UUID { action(id) }
     }
 }
 
@@ -130,27 +155,24 @@ private struct NoteHistoryCard: View {
     let copyAndClear: () -> Void
     var body: some View {
         NoteCardSurface {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(note.text)
-                    .font(.system(size: 14)).foregroundStyle(.primary)
-                    .lineLimit(3).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.top, 3)
-                    .contentShape(Rectangle()).onTapGesture(perform: edit)
-                HStack {
-                    if note.pinned {
-                        Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    CopyNoteButton(text: note.text, copy: copy)
-                }
-                .frame(height: 20)
-            }
-            .padding(.horizontal, 18).padding(.vertical, 12)
-            .contentShape(RoundedRectangle(cornerRadius: 26))
+            Text(note.text)
+                .font(.system(size: 16)).foregroundStyle(.primary)
+                .lineLimit(4).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.horizontal, 15).padding(.vertical, 12)
+                .contentShape(RoundedRectangle(cornerRadius: 26))
+                .onTapGesture(perform: edit)
         }
         .frame(height: 104)
-        .overlay(alignment: .topLeading) { ClearNoteButton(action: clear).offset(x: -5, y: -5) }
-        .modifier(HoverClearVisibility())
+        .overlay(alignment: .topLeading) { ClearNoteButton(action: clear).padding(8) }
+        .overlay(alignment: .bottomTrailing) { CopyNoteButton(text: note.text, copy: copy).padding(8) }
+        .overlay(alignment: .bottomLeading) {
+            if note.pinned {
+                Button(action: pin) { NoteControlGlyph(symbol: "pin.fill") }
+                    .buttonStyle(.plain).help("Unpin note").accessibilityLabel("Unpin note")
+                    .modifier(HoverControlVisibility()).padding(8)
+            }
+        }
+        .modifier(CardHover())
         .contextMenu {
             Button("Edit", systemImage: "square.and.pencil", action: edit)
             Button(note.pinned ? "Unpin" : "Keep", systemImage: note.pinned ? "pin.slash" : "pin", action: pin)
@@ -159,6 +181,7 @@ private struct NoteHistoryCard: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: Text("Edit note"), edit)
+        .accessibilityAction(named: Text("Copy note"), copy)
         .accessibilityAction(named: Text("Clear note"), clear)
         .help(note.pinned ? "Kept · Click to edit" : "Clears after 7 days without editing or copying · Click to edit")
     }
@@ -168,64 +191,125 @@ private struct NoteCardSurface<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @ViewBuilder let content: Content
+    private var dark: Bool { scheme == .dark }
     var body: some View {
         content
             .background {
                 ZStack {
                     if !reduceTransparency { CardBackdrop() }
-                    if scheme == .dark {
-                        Color(white: 0.12).opacity(reduceTransparency ? 1 : 0.78)
-                    } else {
-                        Color(white: 0.98).opacity(reduceTransparency ? 1 : 0.80)
-                    }
+                    LinearGradient(colors: dark ? [
+                        Color(red: 0.07, green: 0.18, blue: 0.32),
+                        Color(red: 0.18, green: 0.12, blue: 0.32)
+                    ] : [
+                        Color(red: 0.90, green: 0.96, blue: 1),
+                        Color(red: 0.96, green: 0.92, blue: 1)
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .opacity(reduceTransparency ? 1 : (dark ? 0.44 : 0.40))
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .strokeBorder(scheme == .dark ? .white.opacity(0.13) : .black.opacity(0.10), lineWidth: 0.75)
+                    .strokeBorder(LinearGradient(colors: [
+                        .white.opacity(dark ? 0.28 : 0.95),
+                        .white.opacity(dark ? 0.06 : 0.28),
+                        .black.opacity(dark ? 0.22 : 0.12)
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8)
                     .allowsHitTesting(false)
             }
-            .shadow(color: .black.opacity(scheme == .dark ? 0.26 : 0.12), radius: 10, x: 0, y: 5)
+            .shadow(color: .black.opacity(dark ? 0.32 : 0.16), radius: 18, x: 0, y: 9)
+            .shadow(color: .black.opacity(dark ? 0.20 : 0.08), radius: 3, x: 0, y: 2)
     }
 }
 
 private struct CardBackdrop: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = .hudWindow
+        view.material = .popover
         view.blendingMode = .behindWindow
         view.state = .active
+        view.alphaValue = 0.52
         return view
     }
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
 
-private struct ClearVisibilityKey: EnvironmentKey { static let defaultValue = false }
-private extension EnvironmentValues {
-    var showsClearButton: Bool {
-        get { self[ClearVisibilityKey.self] }
-        set { self[ClearVisibilityKey.self] = newValue }
+private struct NoteControlsVisibilityKey: EnvironmentKey { static let defaultValue = false }
+private struct NoteControlsOverrideKey: EnvironmentKey { static let defaultValue: Bool? = nil }
+extension EnvironmentValues {
+    // Deterministic offscreen previews; normal windows always use their own hover state.
+    var noteControlsVisibilityOverride: Bool? {
+        get { self[NoteControlsOverrideKey.self] }
+        set { self[NoteControlsOverrideKey.self] = newValue }
+    }
+    var noteControlsVisible: Bool {
+        get { self[NoteControlsVisibilityKey.self] }
+        set { self[NoteControlsVisibilityKey.self] = newValue }
     }
 }
-private struct HoverClearVisibility: ViewModifier {
+private struct CardHover: ViewModifier {
     @State private var hovered = false
+    @Environment(\.noteControlsVisibilityOverride) private var visibilityOverride
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func body(content: Content) -> some View {
-        content.environment(\.showsClearButton, hovered).onHover { hovered = $0 }
+        Group {
+            if #available(macOS 26.0, *) {
+                GlassEffectContainer(spacing: 12) {
+                    content.environment(\.noteControlsVisible, visibilityOverride ?? hovered)
+                }
+            } else { content.environment(\.noteControlsVisible, visibilityOverride ?? hovered) }
+        }
+            .onHover { hovered = $0 }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
+    }
+}
+private struct HoverControlVisibility: ViewModifier {
+    @Environment(\.noteControlsVisible) private var visible
+    @ViewBuilder func body(content: Content) -> some View {
+        if visible { content.transition(.opacity) }
+    }
+}
+private struct NoteControlGlyph: View {
+    let symbol: String
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    private var glyph: some View {
+        Image(systemName: symbol).font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(.primary).frame(width: 36, height: 36).contentShape(Circle())
+            .background {
+                Circle()
+                    .fill(scheme == .dark ? Color(red: 0.17, green: 0.23, blue: 0.34) : Color(red: 0.96, green: 0.98, blue: 1))
+                    .overlay {
+                        Circle().fill(LinearGradient(colors: [.white.opacity(0.20), .clear],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                    }
+                    .overlay {
+                        Circle().strokeBorder(LinearGradient(colors: [
+                            .white.opacity(scheme == .dark ? 0.44 : 1),
+                            .white.opacity(0.12),
+                            .black.opacity(0.14)
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8)
+                    }
+                    .shadow(color: .black.opacity(scheme == .dark ? 0.40 : 0.22), radius: 8, x: 0, y: 4)
+            }
+    }
+    var body: some View {
+        Group {
+            if #available(macOS 26.0, *), !reduceTransparency {
+                glyph.glassEffect(.regular.interactive(), in: .circle)
+            } else {
+                glyph.overlay { Circle().strokeBorder(.primary.opacity(0.10), lineWidth: 0.75) }
+            }
+        }
+        .shadow(color: .black.opacity(scheme == .dark ? 0.30 : 0.15), radius: 6, x: 0, y: 3)
     }
 }
 private struct ClearNoteButton: View {
     let action: () -> Void
-    @Environment(\.showsClearButton) private var visible
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark").font(.system(size: 9, weight: .semibold))
-                .frame(width: 22, height: 22).background(.regularMaterial, in: Circle())
-        }
-        .buttonStyle(.plain).foregroundStyle(.secondary)
-        .opacity(visible ? 1 : 0).allowsHitTesting(visible)
-        .help("Clear note · recoverable for 7 days").accessibilityLabel("Clear note")
-        .accessibilityHidden(!visible)
+        Button(action: action) { NoteControlGlyph(symbol: "xmark") }
+            .buttonStyle(.plain).modifier(HoverControlVisibility())
+            .help("Clear note · recoverable for 7 days").accessibilityLabel("Clear note")
     }
 }
 private struct CopyNoteButton: View {
@@ -233,13 +317,10 @@ private struct CopyNoteButton: View {
     let copy: () -> Void
     @State private var copied = false
     var body: some View {
-        Button {
-            copy(); copied = true
-        } label: {
-            Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                .font(.system(size: 12)).frame(width: 24, height: 24).contentShape(Rectangle())
+        Button { copy(); copied = true } label: {
+            NoteControlGlyph(symbol: copied ? "checkmark" : "doc.on.doc")
         }
-        .buttonStyle(.plain).foregroundStyle(.secondary).disabled(text.isEmpty)
+        .buttonStyle(.plain).disabled(text.isEmpty).modifier(HoverControlVisibility())
         .help(copied ? "Copied" : "Copy note").accessibilityLabel(copied ? "Copied" : "Copy note")
         .task(id: copied) {
             guard copied else { return }
