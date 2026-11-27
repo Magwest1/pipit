@@ -8,17 +8,25 @@ import PipitCore
     @Published private(set) var composerID: UUID?
     var editing: UUID?
     private let file: NoteFile
+    private let draftFile: URL
     private var writable = true
     init(fileURL: URL? = nil) {
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Pipit")
         file = NoteFile(url: fileURL ?? root.appendingPathComponent("notes.json"))
-        do { notes = try file.load() }
+        draftFile = file.url.deletingLastPathComponent().appendingPathComponent("draft.json")
+        do {
+            notes = try file.load()
+            if let data = try? Data(contentsOf: draftFile),
+               let id = try? JSONDecoder().decode(UUID.self, from: data),
+               notes.contains(where: { $0.id == id && $0.clearedAt == nil }) { composerID = id }
+        }
         catch { self.error = "Could not read saved notes. The original file has been preserved: \(error.localizedDescription)"; writable = false }
     }
     func beginSession() {
         sweep()
-        newDraft()
+        if let id = composerID, notes.contains(where: { $0.id == id && $0.clearedAt == nil }) { editing = id }
+        else { newDraft() }
     }
     func newDraft(_ text: String = "") {
         // Reuse a blank composer instead of leaving empty cards in the stack.
@@ -28,23 +36,35 @@ import PipitCore
             editing = id
             return
         }
-        composerID = add(text)
+        let note = Note(text: text)
+        notes.insert(note, at: 0); composerID = note.id; editing = note.id; save()
     }
     func edit(_ id: UUID) {
-        guard id != composerID else { editing = id; return }
         guard notes.contains(where: { $0.id == id && $0.clearedAt == nil }) else { return }
-        removeEmptyDraft()
-        composerID = id; editing = id; save()
+        editing = id
     }
-    private func removeEmptyDraft() {
-        if let id = composerID {
-            notes.removeAll { $0.id == id && !$0.pinned && $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.clearedAt == nil }
+    @discardableResult func submit(_ id: UUID) -> Bool {
+        guard let i = notes.firstIndex(where: { $0.id == id && $0.clearedAt == nil }),
+              !notes[i].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        notes[i].lastUsed = Date()
+        guard persist() else { return false }
+        if id == composerID { newDraft() }
+        else { editing = composerID }
+        return true
+    }
+    func save() { _ = persist() }
+    private func persist() -> Bool {
+        guard writable else { return false }
+        do {
+            try file.save(notes)
+            if let composerID {
+                try JSONEncoder().encode(composerID).write(to: draftFile, options: .atomic)
+            } else if FileManager.default.fileExists(atPath: draftFile.path) {
+                try FileManager.default.removeItem(at: draftFile)
+            }
+            error = nil; return true
         }
-    }
-    func save() {
-        guard writable else { return }
-        do { try file.save(notes); error = nil }
-        catch { self.error = "Could not save notes: \(error.localizedDescription)" }
+        catch { self.error = "Could not save notes: \(error.localizedDescription)"; return false }
     }
     @discardableResult func add(_ text: String = "") -> UUID {
         let note = Note(text: text); notes.insert(note, at: 0); editing = note.id; save(); return note.id
@@ -77,8 +97,7 @@ import PipitCore
     func sweep() { notes = Retention.sweep(notes, now: Date(), editing: editing); save() }
     func dismiss() {
         editing = nil
-        composerID = nil
-        notes.removeAll { !$0.pinned && $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        notes.removeAll { $0.id != composerID && !$0.pinned && $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         sweep()
     }
 }

@@ -59,8 +59,13 @@ final class ScratchPanel: NSPanel {
             }
         }
     }
+    func showArchive() {
+        show()
+        NoteArchiveMenu.present(store: store)
+    }
     func hide() {
         panel.orderOut(nil)
+        NotificationCenter.default.post(name: .pipitNotesHidden, object: panel)
         store.dismiss()
         if let outside { NSEvent.removeMonitor(outside); self.outside = nil }
     }

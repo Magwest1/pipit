@@ -3,11 +3,15 @@
 Automated core tests and complete bundle compilation do not establish interactive behavior. Before the first release, check:
 
 - First launch, both default hotkeys, recording replacements, collisions, and restoration after an unavailable replacement.
-- Notification-style cards follow system light/dark appearance and Reduce Transparency. Two history cards remain visible before the stack fades; scrolling reaches all older notes. All icons are hidden until the card is hovered. Foreground controls can overlay text without changing its layout; each copy icon works independently; the restore menu opens from the writing card. Check native glass controls on macOS 26+ and their fallback on macOS 14/15.
-- The wider panel opens at the top right of the current display’s usable area, below the menu bar, including on displays arranged above or left of the main screen.
-- A fresh writing card focuses on every opening; ⌘N starts another note; clicking a saved note edits it without renewing its expiry until text changes.
-- Notes focus immediately; typing, Unicode, paste, copy, pin, recovery, dismissal, and relaunch persistence.
-- Seven-day expiry/recovery semantics; actively edited and pinned notes remain; empty drafts disappear.
+- The 500-point panel opens at the top right of the current display’s usable area. Materials follow light/dark appearance and Reduce Transparency, with no pink gradient or icon controls.
+- Text in every card supports click-to-place-caret, drag-to-select, ⌘C, undo, and direct inline editing. Autosaves preserve selection; switching notes cannot reuse the previous note’s undo contents.
+- ⌘Enter saves the focused draft, leaves it in the stack, and focuses a fresh draft. Return and Shift–Enter stay as line breaks. ⌘Enter on a saved card preserves any unfinished top draft.
+- Hiding, Escape, clicking outside, and swiping the top draft in either direction preserve its text in edit. Relaunch restores the unfinished draft instead of silently turning it into a saved card.
+- Saved cards swipe right into the restore archive; a short or cancelled gesture does not archive them. Left swipe reveals a 20%-width tray with horizontal Copy and Archive buttons. Trackpad momentum must not cause duplicate actions or vertical scrolling to archive a note.
+- Mouse dragging on the card’s edge swipes it; text dragging selects normally. A gesture already committed to archive still completes if the panel hides immediately afterward.
+- Two saved cards remain visible before the stack fades; all older notes are reachable by normal scrolling. Option-scroll inside a long note accesses its remaining text.
+- Copy updates the clipboard and closes the action tray. Archive restores notes from the recovery list. Restore Notes in the menu bar remains usable after the last saved card is archived. Keep/Unpin is available from the edge’s context menu.
+- The existing seven-day inactivity and recovery rules remain; opening or selecting a note does not renew its expiry. Pinned and actively edited notes remain protected.
 - Screen permission grant/denial, Escape cancellation, repeated capture, Retina and non-Retina displays, monitors arranged above/left, and unplugged displays.
 - Notes and capture over another app's full-screen Space; restore typing focus after dismissal.
 - Model install, cancellation, retry after interrupted download, offline OCR, helper crash, timeout, and memory pressure.

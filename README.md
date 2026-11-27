@@ -11,8 +11,11 @@ Initial implementation. Screenshots, clipboard behavior, focus across Spaces, an
 
 ## Features
 
-- **⇧⌘1:** a wider, translucent scratchpad anchored at the top right of the current screen. A fresh writing card opens above a scrollable stack, with two saved cards visible and older cards fading at the edge.
-- Hover a card to reveal its larger floating controls: copy at the lower right, a clear cross, and the writing card’s restore menu at the upper right. Controls use native Liquid Glass on macOS 26 and later. Click a saved card’s text to edit it. Use ⌘N for a fresh note; right-click for clipboard import, Keep, and Copy & Clear.
+- **⇧⌘1:** a wider, translucent scratchpad anchored at the top right. An unfinished draft sits above two visible saved cards, with older cards fading at the scroll edge.
+- **⌘Enter:** save the draft into the stack and focus a fresh one. Hiding or swiping the draft preserves it in edit, including across app restarts. Return and Shift–Enter insert line breaks.
+- Swipe a saved card **right** to move it to the seven-day restore archive. Swipe **left** to reveal a small, text-only **Copy / Archive** tray. Archive opens the restore list.
+- On a mouse, drag the card’s edge to swipe; drag within its text to select. Saved text edits directly in place, with ordinary ⌘C and undo. Option-scroll moves within a long note; normal scrolling moves through the stack.
+- Right-click the card’s edge for Keep/Unpin and other note actions. **Restore Notes…** in the menu bar reaches the archive even when the saved stack is empty.
 - **⇧⌘2:** select a screen region, run local LightOnOCR-3-1B through MLX, and copy the completed result.
 - Customizable shortcuts in Settings, with conflict handling.
 - Unpinned notes clear after seven days without editing or copying; recover them for another seven days. Pinned and actively edited notes stay.
@@ -22,7 +25,7 @@ Initial implementation. Screenshots, clipboard behavior, focus across Spaces, an
 
 Choose **Install OCR Model** from the menu to download the pinned model (approximately 2.02 GB). OCR then loads only local model files. macOS screen-recording permission is requested when you first capture. Screenshots are temporary and deleted when processing finishes or is cancelled. The idle OCR worker unloads after 60 seconds and under memory pressure.
 
-Notes live in `~/Library/Application Support/Pipit/notes.json`; models live in `~/Library/Application Support/Pipit/Models`. The app imports clipboard text only when asked; it does not maintain clipboard history. OCR produces Markdown. Last OCR text is held only in memory until quit.
+Notes live in `~/Library/Application Support/Pipit/notes.json`; `draft.json` remembers which note is unfinished; models live in `~/Library/Application Support/Pipit/Models`. The app imports clipboard text only when asked; it does not maintain clipboard history. OCR produces Markdown. Last OCR text is held only in memory until quit.
 
 ## Build
 
