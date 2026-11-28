@@ -44,6 +44,7 @@ import ImageIO
         let state = NSMenuItem(title: status, action: nil, keyEquivalent: ""); state.isEnabled = false; menu.addItem(state)
         menu.addItem(.separator())
         add("Quick Notes · \(hotkeys.binding(1).label)", #selector(toggleNotes), to: menu)
+        add("Restore Notes…", #selector(restoreNotes), to: menu)
         add("Capture Text · \(hotkeys.binding(2).label)", #selector(captureText), to: menu).isEnabled = !ocr.busy && !capturePending
         if ocr.busy { add("Cancel OCR", #selector(cancelOCR), to: menu) }
         if latestText != nil {
@@ -65,6 +66,7 @@ import ImageIO
         status = value; item?.button?.toolTip = "Pipit · \(value)"
         item?.button?.image = NSImage(systemSymbolName: ocr.busy ? "text.viewfinder" : "bird", accessibilityDescription: value)
     }
+    @objc private func restoreNotes() { notes.showArchive() }
     @objc private func toggleNotes() { notes.toggle() }
     @objc private func captureText() { startCapture() }
     private func startCapture() {

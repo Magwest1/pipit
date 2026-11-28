@@ -1,8 +1,44 @@
 import AppKit
 import SwiftUI
-import PipitCore
+
+enum NotePanelLayout {
+    static let width: CGFloat = 500
+    static let height: CGFloat = 504
+    static let archiveWidth: CGFloat = 320
+}
+
+
+struct NotePanelColumns {
+    var notes: CGFloat = NotePanelLayout.width
+    var archive: CGFloat = NotePanelLayout.archiveWidth
+    var showsArchive = false
+    var total: CGFloat { notes + (showsArchive ? archive : 0) }
+}
+
+@MainActor final class NotePanelPresentation: ObservableObject {
+    @Published private(set) var columns = NotePanelColumns()
+    @Published private(set) var composerFocusRequest = UUID()
+    func focusComposer() { composerFocusRequest = UUID() }
+    var onArchiveChange: ((Bool) -> Void)?
+    func requestArchive(_ show: Bool) {
+        if let onArchiveChange { onArchiveChange(show) }
+        else { apply(show, availableWidth: 820) }
+    }
+    func apply(_ show: Bool, availableWidth: CGFloat) {
+        let scale = min(1, availableWidth / (show ? 820 : 500))
+        columns = NotePanelColumns(notes: 500 * scale, archive: 320 * scale, showsArchive: show)
+    }
+}
 
 final class ScratchPanel: NSPanel {
+    var onNewNote: (() -> Void)?
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "n", let onNewNote {
+            onNewNote(); return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }
@@ -10,27 +46,42 @@ final class ScratchPanel: NSPanel {
 @MainActor final class NotesPanel: NSObject, NSWindowDelegate {
     let panel: ScratchPanel
     let store: NoteStore
+    let presentation = NotePanelPresentation()
     private var outside: Any?
     init(store: NoteStore) {
         self.store = store
-        panel = ScratchPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 510),
-                             styleMask: [.titled, .closable, .resizable, .nonactivatingPanel, .fullSizeContentView],
-                             backing: .buffered, defer: false)
+        panel = ScratchPanel(contentRect: NSRect(x: 0, y: 0, width: NotePanelLayout.width, height: NotePanelLayout.height),
+                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
-        panel.title = "Pipit"; panel.titlebarAppearsTransparent = true
-        panel.isFloatingPanel = true; panel.level = .floating
+        panel.title = "Pipit Notes"
+        panel.isOpaque = false
+        // Keep the window hittable between the visually separate cards.
+        panel.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.01)
+        panel.hasShadow = false
+        panel.isMovableByWindowBackground = true
+        panel.isFloatingPanel = true
+        panel.level = .floating
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        panel.isReleasedWhenClosed = false; panel.minSize = NSSize(width: 360, height: 300)
-        panel.contentView = NSHostingView(rootView: NotesView(store: store, dismiss: { [weak self] in self?.hide() }))
+        panel.isReleasedWhenClosed = false
+        let hosting = NSHostingView(rootView: NotesView(store: store, presentation: presentation, dismiss: { [weak self] in self?.hide() }))
+        hosting.sizingOptions = []
+        hosting.wantsLayer = true
+        hosting.layer?.backgroundColor = NSColor.clear.cgColor
+        panel.contentView = hosting
+        panel.onNewNote = { [weak self] in
+            self?.store.newDraft()
+            self?.presentation.focusComposer()
+        }
         panel.delegate = self
+        presentation.onArchiveChange = { [weak self] show in self?.setArchiveVisible(show) }
     }
     func toggle() { panel.isVisible ? hide() : show() }
     func show() {
-        store.sweep()
-        if !store.notes.contains(where: { $0.clearedAt == nil }) { store.add() }
+        store.beginSession()
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         if let frame = screen?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: frame.midX - panel.frame.width / 2, y: frame.midY - panel.frame.height / 2))
+            panel.setFrameOrigin(NSPoint(x: max(frame.minX, frame.maxX - panel.frame.width - 8),
+                                        y: max(frame.minY, frame.maxY - panel.frame.height - 8)))
         }
         panel.makeKeyAndOrderFront(nil)
         if outside == nil {
@@ -39,80 +90,30 @@ final class ScratchPanel: NSPanel {
             }
         }
     }
+    func showArchive() {
+        show()
+        setArchiveVisible(true)
+    }
+    func setArchiveVisible(_ show: Bool) {
+        NoteSwipeScrollCapture.shared.cancel(window: panel)
+        if show { store.sweep() }
+        let visible = panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
+        let right = min(panel.frame.maxX, (visible.map { $0.maxX - 8 } ?? panel.frame.maxX))
+        let top = panel.frame.maxY
+        presentation.apply(show, availableWidth: max(1, (visible?.width ?? 836) - 16))
+        let target = NSRect(x: right - presentation.columns.total, y: top - NotePanelLayout.height,
+                            width: presentation.columns.total, height: NotePanelLayout.height)
+        panel.setFrame(target, display: true,
+                       animate: panel.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
     func hide() {
-        panel.orderOut(nil); store.dismiss()
+        NoteSwipeScrollCapture.shared.cancel(window: panel)
+        panel.orderOut(nil)
+        setArchiveVisible(false)
+        NotificationCenter.default.post(name: .pipitNotesHidden, object: panel)
+        store.dismiss()
         if let outside { NSEvent.removeMonitor(outside); self.outside = nil }
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool { hide(); return false }
     func windowDidResignKey(_ notification: Notification) { if panel.isVisible { hide() } }
-}
-
-struct NotesView: View {
-    @ObservedObject var store: NoteStore
-    let dismiss: () -> Void
-    @State private var recovery = false
-    @FocusState private var focused: UUID?
-    private var visible: [Note] { store.notes.filter { recovery ? $0.clearedAt != nil : $0.clearedAt == nil } }
-    var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Text(recovery ? "Recently Cleared" : "A little room to think.").font(.headline)
-                Spacer()
-                Button { recovery.toggle() } label: { Image(systemName: recovery ? "arrow.left" : "clock.arrow.circlepath") }
-                    .help(recovery ? "Back to notes" : "Recently Cleared")
-            }
-            if let error = store.error { Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled) }
-            ScrollView {
-                LazyVStack(spacing: 12) {
-                    ForEach(visible) { note in
-                        VStack(alignment: .leading, spacing: 8) {
-                            if recovery {
-                                Text(note.text).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
-                                Button("Restore") { store.restore(note.id) }
-                            } else {
-                                TextEditor(text: Binding(get: {
-                                    store.notes.first { $0.id == note.id }?.text ?? ""
-                                }, set: { store.update(note.id, text: $0) }))
-                                    .font(.system(size: 14)).scrollContentBackground(.hidden)
-                                    .frame(minHeight: 88).focused($focused, equals: note.id)
-                                HStack(spacing: 10) {
-                                    Button { store.pin(note.id) } label: { Image(systemName: note.pinned ? "pin.fill" : "pin") }
-                                        .help(note.pinned ? "Unpin" : "Keep this note")
-                                    Text(expiry(note)).font(.caption2).foregroundStyle(.secondary)
-                                    Spacer()
-                                    Button("Copy") { store.copy(note.id) }
-                                    Menu {
-                                        Button("Copy & Clear") { store.copy(note.id, clear: true) }
-                                        Button("Clear") { store.clear(note.id) }
-                                    } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).fixedSize()
-                                }
-                            }
-                        }
-                        .padding(12).background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
-                    }
-                }
-            }
-            if !recovery {
-                HStack {
-                    Button("New Note") { focused = store.add() }.keyboardShortcut("n")
-                    Button("Add Clipboard") {
-                        if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty { focused = store.add(text) }
-                    }
-                    Spacer()
-                    Text("Unpinned · 7 days idle").font(.caption2).foregroundStyle(.secondary)
-                }
-            } else { Text("Recover cleared notes for 7 days.").font(.caption).foregroundStyle(.secondary) }
-        }
-        .padding(18).frame(minWidth: 360, minHeight: 280)
-        .onExitCommand(perform: dismiss)
-        .onChange(of: focused) { _, value in store.editing = value }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            if !recovery { focused = store.editing ?? visible.first?.id }
-        }
-    }
-    private func expiry(_ note: Note) -> String {
-        if note.pinned { return "Kept" }
-        let days = max(1, Int(ceil((note.lastUsed.addingTimeInterval(Retention.interval).timeIntervalSinceNow) / 86400)))
-        return "Clears in \(days)d"
-    }
 }
