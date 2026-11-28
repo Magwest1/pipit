@@ -149,8 +149,14 @@ final class NoteCardDragView: NSView {
     }
 }
 
+private struct NoteColumnWidthKey: EnvironmentKey { static let defaultValue: CGFloat = 500 }
+
 private struct NoteSwipePreviewKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
 extension EnvironmentValues {
+    var noteColumnWidth: CGFloat {
+        get { self[NoteColumnWidthKey.self] }
+        set { self[NoteColumnWidthKey.self] = newValue }
+    }
     var noteSwipePreviewOffset: CGFloat? {
         get { self[NoteSwipePreviewKey.self] }
         set { self[NoteSwipePreviewKey.self] = newValue }
@@ -170,7 +176,8 @@ struct SwipeNoteCard<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.noteSwipePreviewOffset) private var previewOffset
-    private var width: CGFloat { NotePanelLayout.width - 40 }
+    @Environment(\.noteColumnWidth) private var columnWidth
+    private var width: CGFloat { columnWidth - 40 }
     private var offset: CGFloat { previewOffset ?? motion.offset }
     private var menuWidth: CGFloat { NoteSwipePolicy.menuWidth(cardWidth: width) }
     var body: some View {
@@ -207,6 +214,7 @@ struct SwipeNoteCard<Content: View>: View {
             motion.width = width; motion.draft = draft; motion.reduceMotion = reduceMotion
             motion.archive = archive; motion.dismiss = dismiss
         }
+        .onChange(of: width) { _, value in motion.cancel(); motion.width = value }
         .onChange(of: reduceMotion) { _, value in motion.reduceMotion = value }
         .onDisappear { motion.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: .pipitNotesHidden)) { _ in motion.cancel() }

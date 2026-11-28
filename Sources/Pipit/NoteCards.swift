@@ -4,11 +4,27 @@ import PipitCore
 
 struct NotesView: View {
     @ObservedObject var store: NoteStore
+    @ObservedObject var presentation: NotePanelPresentation
     let dismiss: () -> Void
     @State private var requestedFocus: NoteFocusRequest?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var history: [Note] { store.notes.filter { $0.clearedAt == nil && $0.id != store.composerID } }
     var body: some View {
+        HStack(spacing: 0) {
+            notesColumn.environment(\.noteColumnWidth, presentation.columns.notes)
+            if presentation.columns.showsArchive {
+                ArchiveNotesView(store: store, close: { presentation.requestArchive(false) })
+                    .frame(width: presentation.columns.archive, height: NotePanelLayout.height)
+            }
+        }
+        .frame(width: presentation.columns.total, height: NotePanelLayout.height, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    private func exit() {
+        if presentation.columns.showsArchive { presentation.requestArchive(false) }
+        else { dismiss() }
+    }
+    private var notesColumn: some View {
         VStack(spacing: 0) {
             if let id = store.composerID, let note = store.notes.first(where: { $0.id == id && $0.clearedAt == nil }) {
                 card(note, draft: true).id(note.id)
@@ -30,8 +46,8 @@ struct NotesView: View {
             .background(Color(nsColor: .windowBackgroundColor).opacity(0.01))
         }
         .padding(.top, 14).padding(.bottom, 18)
-        .frame(width: NotePanelLayout.width, height: NotePanelLayout.height, alignment: .top)
-        .onExitCommand(perform: dismiss)
+        .frame(width: presentation.columns.notes, height: NotePanelLayout.height, alignment: .top)
+        .onExitCommand(perform: exit)
         .onAppear { requestFocus(store.composerID) }
         .onChange(of: store.composerID) { _, id in requestFocus(id) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
@@ -42,7 +58,7 @@ struct NotesView: View {
     private func card(_ note: Note, draft: Bool) -> some View {
         SwipeNoteCard(draft: draft, height: draft ? 184 : 104,
                       copy: { store.copy(note.id) }, archive: { store.clear(note.id) },
-                      openArchive: { NoteArchiveMenu.present(store: store) }, dismiss: dismiss,
+                      openArchive: { presentation.requestArchive(true) }, dismiss: dismiss,
                       menu: { contextMenu(note, draft: draft) }) { scroll in
             ZStack(alignment: .bottomLeading) {
                 editor(note, draft: draft, scroll: scroll)
@@ -54,7 +70,7 @@ struct NotesView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityAction(named: Text("Copy note")) { store.copy(note.id) }
-        .accessibilityAction(named: Text("Open archive")) { NoteArchiveMenu.present(store: store) }
+        .accessibilityAction(named: Text("Open archive")) { presentation.requestArchive(true) }
         .accessibilityAction(named: Text(draft ? "Hide notes" : "Move note to archive")) {
             if draft { dismiss() } else { store.clear(note.id) }
         }
@@ -73,7 +89,7 @@ struct NotesView: View {
             menu.addItem(NoteMenuAction.item(note.pinned ? "Unpin" : "Keep") { store.pin(note.id) })
             menu.addItem(NoteMenuAction.item("Move to archive") { store.clear(note.id) })
         }
-        menu.addItem(NoteMenuAction.item("Open archive") { NoteArchiveMenu.present(store: store) })
+        menu.addItem(NoteMenuAction.item("Open archive") { presentation.requestArchive(true) })
         return menu
     }
     private func requestFocus(_ id: UUID?) {
@@ -93,7 +109,7 @@ struct NotesView: View {
                            if store.editing == note.id { store.editing = nil }
                        }, onSubmit: {
                            if store.submit(note.id) { requestFocus(store.composerID) }
-                       }, onDismiss: dismiss, onCopy: { store.touch(note.id) })
+                       }, onDismiss: exit, onCopy: { store.touch(note.id) })
     }
 }
 
