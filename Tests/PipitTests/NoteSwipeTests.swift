@@ -7,23 +7,23 @@ final class NoteSwipeTests: XCTestCase {
         motion.draft = true; motion.reduceMotion = true
         var hidden = 0; var archived = 0
         motion.dismiss = { hidden += 1 }; motion.archive = { archived += 1 }
-        motion.drag(-80); motion.end()
+        motion.drag(80); motion.end()
         XCTAssertEqual(hidden, 1)
         XCTAssertEqual(archived, 0)
         XCTAssertEqual(motion.offset, 0)
     }
-    @MainActor func testDraftRightSwipeRevealsActionsWithoutSavingArchivingOrHiding() async {
+    @MainActor func testDraftLeftSwipeRevealsActionsWithoutSavingArchivingOrHiding() async {
         let motion = NoteSwipeMotion()
         motion.draft = true; motion.reduceMotion = true
         var hidden = 0; var archived = 0
         motion.dismiss = { hidden += 1 }; motion.archive = { archived += 1 }
-        motion.drag(200); motion.end()
-        XCTAssertEqual(motion.offset, 92)
+        motion.drag(-200); motion.end()
+        XCTAssertEqual(motion.offset, -92)
         XCTAssertEqual(hidden, 0)
         XCTAssertEqual(archived, 0)
-        motion.drag(-70); motion.end()
+        motion.drag(70); motion.end()
         XCTAssertEqual(motion.offset, 0)
-        motion.drag(80); motion.end(cancelled: true)
+        motion.drag(-80); motion.end(cancelled: true)
         XCTAssertEqual(motion.offset, 0)
     }
     @MainActor func testRevealedTrayClosesAndCancelledRightSwipeCannotArchive() async {

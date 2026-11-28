@@ -75,7 +75,7 @@ struct NotesView: View {
             if draft { dismiss() } else { store.clear(note.id) }
         }
         .accessibilityAction(named: Text(note.pinned ? "Unpin note" : "Keep note")) { store.pin(note.id) }
-        .help(draft ? "⌘Enter saves · Swipe right for Copy and Archive · Swipe left to hide" : "Swipe right to archive · Swipe left for Copy and Archive")
+        .help(draft ? "⌘Enter saves · Swipe left for Copy and Archive · Swipe right to hide" : "Swipe right to archive · Swipe left for Copy and Archive")
     }
     private func contextMenu(_ note: Note, draft: Bool) -> NSMenu {
         let menu = NSMenu()

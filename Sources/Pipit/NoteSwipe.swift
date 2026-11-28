@@ -31,7 +31,7 @@ import PipitCore
         case .closed: close()
         case .actions:
             withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.88)) {
-                offset = (draft ? 1 : -1) * NoteSwipePolicy.menuWidth(cardWidth: width)
+                offset = -NoteSwipePolicy.menuWidth(cardWidth: width)
             }
         case .dismiss:
             dismiss(); offset = 0
@@ -181,8 +181,8 @@ struct SwipeNoteCard<Content: View>: View {
     private var offset: CGFloat { previewOffset ?? motion.offset }
     private var menuWidth: CGFloat { NoteSwipePolicy.menuWidth(cardWidth: width) }
     var body: some View {
-        ZStack(alignment: draft ? .leading : .trailing) {
-            if (!draft && abs(offset) > 0.1) || (draft && offset > 0.1) {
+        ZStack(alignment: .trailing) {
+            if (!draft && abs(offset) > 0.1) || (draft && offset < -0.1) {
                 (scheme == .dark ? Color(red: 0.13, green: 0.18, blue: 0.21) : Color(red: 0.88, green: 0.93, blue: 0.95))
                 if !draft && offset > 0 {
                     Text("Archive").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
