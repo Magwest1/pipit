@@ -49,6 +49,7 @@ struct NotesView: View {
         .frame(width: presentation.columns.notes, height: NotePanelLayout.height, alignment: .top)
         .onExitCommand(perform: exit)
         .onAppear { requestFocus(store.composerID) }
+        .onChange(of: presentation.composerFocusRequest) { _, _ in requestFocus(store.composerID) }
         .onChange(of: store.composerID) { _, id in requestFocus(id) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
             if (notification.object as? NSWindow)?.title == "Pipit Notes" { requestFocus(store.composerID) }

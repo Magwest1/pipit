@@ -16,6 +16,27 @@ final class NoteArchiveTests: XCTestCase {
         XCTAssertEqual(presentation.columns.total, 500)
     }
 
+    @MainActor func testCommandNRequestsFocusWhenReusingAnEmptyDraft() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = NoteStore(fileURL: root.appendingPathComponent("notes.json"))
+        let saved = store.add("Saved note")
+        store.beginSession()
+        let composer = try XCTUnwrap(store.composerID)
+        store.edit(saved)
+        let controller = NotesPanel(store: store)
+        let previous = controller.presentation.composerFocusRequest
+        let command = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+            timestamp: 0, windowNumber: controller.panel.windowNumber, context: nil, characters: "n",
+            charactersIgnoringModifiers: "n", isARepeat: false, keyCode: 45))
+        XCTAssertTrue(controller.panel.performKeyEquivalent(with: command))
+        XCTAssertEqual(store.composerID, composer)
+        XCTAssertEqual(store.editing, composer)
+        XCTAssertNotEqual(controller.presentation.composerFocusRequest, previous)
+        XCTAssertEqual(store.notes.count, 2)
+    }
+
     @MainActor func testOpeningArchiveKeepsRightEdgeAndDraftAndPurgesExpiredRecovery() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

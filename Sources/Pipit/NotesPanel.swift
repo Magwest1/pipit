@@ -17,6 +17,8 @@ struct NotePanelColumns {
 
 @MainActor final class NotePanelPresentation: ObservableObject {
     @Published private(set) var columns = NotePanelColumns()
+    @Published private(set) var composerFocusRequest = UUID()
+    func focusComposer() { composerFocusRequest = UUID() }
     var onArchiveChange: ((Bool) -> Void)?
     func requestArchive(_ show: Bool) {
         if let onArchiveChange { onArchiveChange(show) }
@@ -66,7 +68,10 @@ final class ScratchPanel: NSPanel {
         hosting.wantsLayer = true
         hosting.layer?.backgroundColor = NSColor.clear.cgColor
         panel.contentView = hosting
-        panel.onNewNote = { [weak store] in store?.newDraft() }
+        panel.onNewNote = { [weak self] in
+            self?.store.newDraft()
+            self?.presentation.focusComposer()
+        }
         panel.delegate = self
         presentation.onArchiveChange = { [weak self] show in self?.setArchiveVisible(show) }
     }

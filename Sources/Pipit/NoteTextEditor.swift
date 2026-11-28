@@ -103,6 +103,9 @@ final class NoteEditorScrollView: NSScrollView {
 }
 
 final class NoteEditorTextView: NSTextView {
+    // AppKit otherwise shares the window's undo stack across all note editors.
+    private let noteUndoManager = UndoManager()
+    override var undoManager: UndoManager? { noteUndoManager }
     var onBeginEditing: (() -> Void)?
     var onEndEditing: (() -> Void)?
     var onSubmit: (() -> Void)?

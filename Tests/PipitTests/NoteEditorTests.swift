@@ -17,6 +17,28 @@ final class NoteEditorTests: XCTestCase {
         view.synchronize(text: "Another note", noteID: UUID())
         XCTAssertEqual(view.selectedRange(), NSRange(location: 0, length: 0))
     }
+    @MainActor func testEditorsHaveIndependentUndoHistories() async {
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 200),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let root = NSView(frame: window.contentLayoutRect)
+        let first = NoteEditorTextView(frame: NSRect(x: 0, y: 100, width: 400, height: 100))
+        let second = NoteEditorTextView(frame: NSRect(x: 0, y: 0, width: 400, height: 100))
+        first.allowsUndo = true; second.allowsUndo = true
+        root.addSubview(first); root.addSubview(second); window.contentView = root
+        first.synchronize(text: "First", noteID: UUID())
+        second.synchronize(text: "Second", noteID: UUID())
+        XCTAssertTrue(window.makeFirstResponder(first))
+        first.insertText(" edit", replacementRange: NSRange(location: 5, length: 0))
+        first.breakUndoCoalescing()
+        XCTAssertTrue(first.undoManager?.canUndo == true)
+        XCTAssertFalse(second.undoManager?.canUndo == true, "Another card must not undo the first card's changes")
+        second.synchronize(text: "New card", noteID: UUID())
+        XCTAssertTrue(first.undoManager?.canUndo == true, "Creating a card must not clear another card's undo")
+        first.undoManager?.undo()
+        XCTAssertEqual(first.string, "First")
+    }
     @MainActor func testCommandReturnSubmitsOnlyTheFocusedEditor() async throws {
         _ = NSApplication.shared
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 200),
