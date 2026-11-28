@@ -9,7 +9,7 @@ struct NotesView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var history: [Note] { store.notes.filter { $0.clearedAt == nil && $0.id != store.composerID } }
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 0) {
             if let id = store.composerID, let note = store.notes.first(where: { $0.id == id && $0.clearedAt == nil }) {
                 card(note, draft: true).id(note.id)
             }
@@ -17,14 +17,17 @@ struct NotesView: View {
                 LazyVStack(spacing: 10) {
                     ForEach(history) { note in card(note, draft: false) }
                 }
-                .padding(.top, 8).padding(.bottom, 40)
+                .padding(.top, 20).padding(.bottom, 40)
+                .contentShape(Rectangle())
             }
-            .scrollIndicators(.hidden).frame(height: 276)
+            .scrollIndicators(.hidden).frame(height: 288)
+            .contentShape(Rectangle())
             .mask {
                 LinearGradient(stops: [.init(color: .black, location: 0),
-                                       .init(color: .black, location: 0.84),
+                                       .init(color: .black, location: 0.85),
                                        .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
             }
+            .background(Color(nsColor: .windowBackgroundColor).opacity(0.01))
         }
         .padding(.top, 14).padding(.bottom, 18)
         .frame(width: NotePanelLayout.width, height: NotePanelLayout.height, alignment: .top)

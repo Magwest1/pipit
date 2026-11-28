@@ -30,7 +30,8 @@ final class ScratchPanel: NSPanel {
         super.init()
         panel.title = "Pipit Notes"
         panel.isOpaque = false
-        panel.backgroundColor = .clear
+        // Keep the window hittable between the visually separate cards.
+        panel.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.01)
         panel.hasShadow = false
         panel.isMovableByWindowBackground = true
         panel.isFloatingPanel = true
@@ -64,6 +65,7 @@ final class ScratchPanel: NSPanel {
         NoteArchiveMenu.present(store: store)
     }
     func hide() {
+        NoteSwipeScrollCapture.shared.cancel(window: panel)
         panel.orderOut(nil)
         NotificationCenter.default.post(name: .pipitNotesHidden, object: panel)
         store.dismiss()

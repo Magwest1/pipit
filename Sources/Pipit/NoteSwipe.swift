@@ -25,6 +25,7 @@ import PipitCore
         guard !removing, dragging else { return }
         dragging = false
         wheelEnd?.cancel()
+        NoteSwipeScrollCapture.shared.finish(self)
         let target = cancelled ? NoteSwipeDestination.closed : NoteSwipePolicy.destination(offset: offset, cardWidth: width, draft: draft)
         switch target {
         case .closed: close()
@@ -51,8 +52,13 @@ import PipitCore
         guard event.momentumPhase.isEmpty, !removing else { return }
         if event.phase.contains(.began) || !dragging {
             begin(); wheelTranslation = 0
+            if let window = event.window {
+                NoteSwipeScrollCapture.shared.claim(self, window: window, phased: !event.phase.isEmpty)
+            }
         }
-        wheelTranslation += event.scrollingDeltaX
+        // AppKit already applies the user's Natural Scrolling preference.
+        // Scroll coordinates run opposite to the card's visual translation.
+        wheelTranslation -= event.scrollingDeltaX
         drag(wheelTranslation)
         if event.phase.contains(.cancelled) { end(cancelled: true) }
         else if event.phase.contains(.ended) { end() }
@@ -71,10 +77,12 @@ import PipitCore
     func close() {
         guard !removing else { return }
         wheelEnd?.cancel(); dragging = false
+        NoteSwipeScrollCapture.shared.cancel(owner: self)
         withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.88)) { offset = 0 }
     }
     func cancel() {
         wheelEnd?.cancel()
+        NoteSwipeScrollCapture.shared.cancel(owner: self)
         guard !removing else { return }
         removal?.cancel(); dragging = false; offset = 0
     }
@@ -126,6 +134,7 @@ final class NoteCardDragView: NSView {
     private var moved = false
     private let router = NoteHorizontalScrollRouter()
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
     override func mouseDown(with event: NSEvent) { origin = event.locationInWindow; moved = false }
     override func mouseDragged(with event: NSEvent) {
