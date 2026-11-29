@@ -1,6 +1,7 @@
 import AppKit
 import ServiceManagement
 import ImageIO
+import SwiftUI
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var item: NSStatusItem!
@@ -17,6 +18,8 @@ import ImageIO
     private var capturePending = false
     private var operation: Task<Void, Never>?
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installMainMenu()
+        notes.panel.onSettings = { [weak self] in self?.showSettings() }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "bird", accessibilityDescription: "Pipit")
         item.button?.toolTip = "Pipit · Quick notes and local OCR"
@@ -53,7 +56,7 @@ import ImageIO
         }
         menu.addItem(.separator())
         add(ocr.installed ? "Reinstall OCR Model…" : "Install OCR Model… (2.02 GB)", #selector(installModel), to: menu).isEnabled = !ocr.busy
-        add("Settings…", #selector(showSettings), to: menu)
+        add("Settings…", #selector(showSettings), to: menu).keyEquivalent = ","
         let login = add("Launch at Login", #selector(toggleLogin), to: menu)
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
@@ -99,6 +102,7 @@ import ImageIO
                     try Task.checkCancellation()
                     guard !text.isEmpty else { self.setStatus("No text found"); return }
                     self.latestText = text
+                    self.store.add(text, edit: false)
                     if NSPasteboard.general.changeCount == clipboardVersion {
                         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
                         self.setStatus("Text copied")
@@ -134,30 +138,34 @@ import ImageIO
             else { try SMAppService.mainApp.register() }
         } catch { showError(error.localizedDescription) }
     }
+    func installMainMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu(title: "Pipit")
+        add("Settings…", #selector(showSettings), to: appMenu).keyEquivalent = ","
+        appMenu.addItem(.separator())
+        add("Quit Pipit", #selector(quit), to: appMenu).keyEquivalent = "q"
+        appItem.submenu = appMenu; main.addItem(appItem)
+        let editItem = NSMenuItem()
+        let editMenu = NSMenu(title: "Edit")
+        for (title, action, key) in [("Undo", "undo:", "z"), ("Redo", "redo:", "Z"),
+                                     ("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
+                                     ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
+            editMenu.addItem(withTitle: title, action: Selector(action), keyEquivalent: key)
+        }
+        editItem.submenu = editMenu; main.addItem(editItem)
+        NSApp.mainMenu = main
+    }
     @objc private func showSettings() {
         if settings == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 430, height: 245),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 520),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "Pipit Settings"; window.isReleasedWhenClosed = false
-            let stack = NSStackView(); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 20
-            stack.translatesAutoresizingMaskIntoConstraints = false; window.contentView?.addSubview(stack)
-            for (id, title): (UInt32, String) in [(1, "Quick Notes"), (2, "Capture Text")] {
-                let button = ShortcutButton(title: hotkeys.binding(id).label, target: nil, action: nil)
-                button.bezelStyle = .rounded
-                button.onRecord = { [weak self, weak button] value in
-                    guard let self else { return }
-                    do { try self.hotkeys.set(value, id: id); button?.title = value.label }
-                    catch { self.showError(error.localizedDescription) }
-                }
-                stack.addArrangedSubview(NSStackView(views: [NSTextField(labelWithString: title), button]))
-            }
-            let info = NSTextField(wrappingLabelWithString: "Click a shortcut to change it. Escape cancels.\n\nUnpinned notes clear after 7 days without editing or copying. Recover them for another 7 days.")
-            info.font = .systemFont(ofSize: 12); info.textColor = .secondaryLabelColor; stack.addArrangedSubview(info)
-            NSLayoutConstraint.activate([stack.leadingAnchor.constraint(equalTo: window.contentView!.leadingAnchor, constant: 24),
-                                         stack.trailingAnchor.constraint(equalTo: window.contentView!.trailingAnchor, constant: -24),
-                                         stack.topAnchor.constraint(equalTo: window.contentView!.topAnchor, constant: 24)])
+            window.contentView = NSHostingView(rootView: SettingsView(store: store, hotkeys: hotkeys,
+                showError: { [weak self] in self?.showError($0) }))
             window.center(); settings = window
         }
+        notes.hide()
         NSApp.activate(ignoringOtherApps: true); settings?.makeKeyAndOrderFront(nil)
     }
     private func showError(_ message: String) {

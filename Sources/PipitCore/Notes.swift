@@ -11,16 +11,36 @@ public struct Note: Identifiable, Codable, Equatable {
     }
 }
 
+public enum RetentionDuration: String, CaseIterable {
+    case hour = "1h", halfDay = "12h", day = "1d", week = "7d"
+    case month = "30d", quarter = "90d", year = "1y", never = "Never"
+
+    public var interval: TimeInterval? {
+        switch self {
+        case .hour: return 3600
+        case .halfDay: return 12 * 3600
+        case .day: return 86400
+        case .week: return 7 * 86400
+        case .month: return 30 * 86400
+        case .quarter: return 90 * 86400
+        case .year: return 365 * 86400
+        case .never: return nil
+        }
+    }
+}
+
 public enum Retention {
     public static let interval: TimeInterval = 7 * 24 * 60 * 60
-    public static func sweep(_ notes: [Note], now: Date, editing: UUID? = nil) -> [Note] {
+    public static func sweep(_ notes: [Note], now: Date, editing: UUID? = nil,
+                             archiveAfter: RetentionDuration = .week,
+                             flushAfter: RetentionDuration = .week) -> [Note] {
         notes.compactMap { original in
             var note = original
             guard note.id != editing else { return note }
             if let cleared = note.clearedAt {
-                return now.timeIntervalSince(cleared) >= interval ? nil : note
+                return flushAfter.interval.map { now.timeIntervalSince(cleared) >= $0 } == true ? nil : note
             }
-            if !note.pinned && now.timeIntervalSince(note.lastUsed) >= interval {
+            if !note.pinned, let interval = archiveAfter.interval, now.timeIntervalSince(note.lastUsed) >= interval {
                 // Start recovery when clearing actually happens, including after a long absence.
                 note.clearedAt = now
             }
