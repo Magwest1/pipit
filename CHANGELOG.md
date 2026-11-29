@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/Magwest1/pipit/compare/v0.2.0...v0.3.0) (2026-11-29)
+
+
+### Features
+
+* add native note settings and save OCR results ([f190628](https://github.com/Magwest1/pipit/commit/f19062819c1bedae4d30282ee778c170e902bfc9))
+* add native settings, note retention, and automatic OCR notes ([5026b6b](https://github.com/Magwest1/pipit/commit/5026b6bea23f1b81b66444498eb67c380d812b90))
+
 ## [0.2.0](https://github.com/Magwest1/pipit/compare/v0.1.0...v0.2.0) (2026-11-28)
 
 
