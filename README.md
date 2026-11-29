@@ -23,6 +23,7 @@ Initial implementation. Screenshots, clipboard behavior, focus across Spaces, an
 - Choose when inactive notes archive and when archived notes permanently delete: **1h, 12h, 1d, 7d, 30d, 90d, 1y, or Never** for each stage. Both default to seven days. Editing or copying renews inactivity; pinned and actively edited notes stay. Changes apply immediately.
 - Autosave across restarts. Opening the panel does not renew every note's lifetime.
 - Clipboard changes made while OCR runs are preserved; use Copy Last OCR Result from the menu.
+- Daily native update checks for GitHub releases. A blue dot appears on the menu bar icon when an update is available. Click **Update to Pipit…** in the menu once; Pipit downloads, verifies, installs, and relaunches automatically. Progress and failures appear in the menu. **Check for Updates…**, **Check for Updates Daily**, and GitHub release notes are in the menu.
 - Launch at login. No account or server required.
 
 Choose **Install OCR Model** from the menu to download the pinned model (approximately 2.02 GB). OCR then loads only local model files. macOS screen-recording permission is requested when you first capture. Screenshots are temporary and deleted when processing finishes or is cancelled. The idle OCR worker unloads after 60 seconds and under memory pressure.

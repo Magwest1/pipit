@@ -7,7 +7,11 @@ import subprocess
 import sys
 app = Path(sys.argv[1]).resolve()
 contents = app / "Contents"
-for item in ["MacOS/Pipit", "MacOS/PipitOCR", "Frameworks/Cmlx.framework/Resources/default.metallib", "Resources/AppIcon.icns"]:
+for item in ["MacOS/Pipit", "MacOS/PipitOCR", "Frameworks/Cmlx.framework/Resources/default.metallib", "Resources/AppIcon.icns", "Frameworks/Sparkle.framework/Sparkle",
+             "Frameworks/Sparkle.framework/Autoupdate",
+             "Frameworks/Sparkle.framework/Updater.app/Contents/MacOS/Updater",
+             "Frameworks/Sparkle.framework/XPCServices/Installer.xpc/Contents/MacOS/Installer",
+             "Frameworks/Sparkle.framework/XPCServices/Downloader.xpc/Contents/MacOS/Downloader"]:
     assert (contents / item).is_file(), f"Missing {item}"
 info = plistlib.loads((contents / "Info.plist").read_bytes())
 assert info["CFBundleIdentifier"] == "io.github.magwest1.pipit"
@@ -17,6 +21,8 @@ assert bundles, "Missing SwiftPM resource bundles"
 for bundle in bundles: assert (bundle / "Contents/Info.plist").is_file(), str(bundle)
 binaries = list((contents / "MacOS").iterdir()) + list((contents / "Frameworks").rglob("*.dylib"))
 binaries += [contents / "Frameworks/Cmlx.framework/Versions/A/Cmlx"]
+binaries += [path for path in (contents / "Frameworks/Sparkle.framework/Versions/B").rglob("*")
+             if path.is_file() and path.name in {"Sparkle", "Autoupdate", "Updater", "Installer", "Downloader"}]
 for binary in binaries:
     assert "arm64" in subprocess.check_output(["lipo", "-archs", str(binary)], text=True)
     lines = subprocess.check_output(["otool", "-L", str(binary)], text=True).splitlines()[1:]

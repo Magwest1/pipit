@@ -3,13 +3,15 @@ import ServiceManagement
 import ImageIO
 import SwiftUI
 
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private var item: NSStatusItem!
+    private let updateDot = UpdateDot()
     private let store = NoteStore()
     private lazy var notes = NotesPanel(store: store)
     private let hotkeys = Hotkeys()
     private let capture = RegionCapture()
     private let ocr = OCRService()
+    private let updater = AppUpdater()
     private var settings: NSWindow?
     private var sweepTimer: Timer?
     private var pressure: DispatchSourceMemoryPressure?
@@ -24,6 +26,22 @@ import SwiftUI
         item.button?.image = NSImage(systemSymbolName: "bird", accessibilityDescription: "Pipit")
         item.button?.toolTip = "Pipit · Quick notes and local OCR"
         let menu = NSMenu(); menu.autoenablesItems = false; menu.delegate = self; item.menu = menu
+        if let button = item.button {
+            updateDot.wantsLayer = true
+            updateDot.layer?.backgroundColor = NSColor.systemBlue.cgColor
+            updateDot.layer?.cornerRadius = 3
+            updateDot.translatesAutoresizingMaskIntoConstraints = false
+            updateDot.isHidden = true
+            button.addSubview(updateDot)
+            NSLayoutConstraint.activate([
+                updateDot.widthAnchor.constraint(equalToConstant: 6),
+                updateDot.heightAnchor.constraint(equalToConstant: 6),
+                updateDot.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -2),
+                updateDot.topAnchor.constraint(equalTo: button.topAnchor, constant: 2)
+            ])
+        }
+        updater.onChange = { [weak self] in self?.refreshStatusIcon() }
+        updater.start()
         hotkeys.action = { [weak self] id in id == 1 ? self?.notes.toggle() : self?.startCapture() }
         do { try hotkeys.register() } catch { showError(error.localizedDescription) }
         ocr.onStatus = { [weak self] in self?.setStatus($0) }
@@ -60,14 +78,44 @@ import SwiftUI
         let login = add("Launch at Login", #selector(toggleLogin), to: menu)
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
+        add(updater.menuTitle, #selector(checkForUpdates), to: menu).isEnabled = updater.canCheckForUpdates
+        if let error = updater.lastError {
+            let failure = NSMenuItem(title: "Update failed: \(error)", action: nil, keyEquivalent: "")
+            failure.isEnabled = false
+            menu.addItem(failure)
+        }
+        let automatic = add("Check for Updates Daily", #selector(toggleUpdateChecks), to: menu)
+        automatic.state = updater.automaticallyChecksForUpdates ? .on : .off
+        automatic.isEnabled = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") is String
+        add("Release Notes on GitHub…", #selector(openReleases), to: menu)
+        menu.addItem(.separator())
         add("Quit Pipit", #selector(quit), to: menu).keyEquivalent = "q"
     }
     @discardableResult private func add(_ title: String, _ selector: Selector, to menu: NSMenu) -> NSMenuItem {
         let entry = NSMenuItem(title: title, action: selector, keyEquivalent: ""); entry.target = self; menu.addItem(entry); return entry
     }
     private func setStatus(_ value: String) {
-        status = value; item?.button?.toolTip = "Pipit · \(value)"
-        item?.button?.image = NSImage(systemSymbolName: ocr.busy ? "text.viewfinder" : "bird", accessibilityDescription: value)
+        status = value
+        refreshStatusIcon()
+    }
+    private func refreshStatusIcon() {
+        let update = updater.availableVersion.map { "Update to Pipit \($0) available" }
+        let symbol = ocr.busy ? "text.viewfinder" : "bird"
+        updateDot.isHidden = update == nil
+        item?.button?.toolTip = "Pipit · \(status)" + (update.map { " · \($0)" } ?? "")
+        item?.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: update ?? status)
+        for entry in item?.menu?.items ?? [] where entry.action == #selector(checkForUpdates) {
+            entry.title = updater.menuTitle
+            entry.isEnabled = updater.canCheckForUpdates
+        }
+    }
+    @objc private func checkForUpdates() { updater.checkForUpdates() }
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        menuItem.action == #selector(checkForUpdates) ? updater.canCheckForUpdates : true
+    }
+    @objc private func toggleUpdateChecks() { updater.toggleAutomaticChecks() }
+    @objc private func openReleases() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/Magwest1/pipit/releases/latest")!)
     }
     @objc private func restoreNotes() { notes.showArchive() }
     @objc private func toggleNotes() { notes.toggle() }
@@ -143,6 +191,7 @@ import SwiftUI
         let appItem = NSMenuItem()
         let appMenu = NSMenu(title: "Pipit")
         add("Settings…", #selector(showSettings), to: appMenu).keyEquivalent = ","
+        add("Check for Updates…", #selector(checkForUpdates), to: appMenu)
         appMenu.addItem(.separator())
         add("Quit Pipit", #selector(quit), to: appMenu).keyEquivalent = "q"
         appItem.submenu = appMenu; main.addItem(appItem)
@@ -173,4 +222,9 @@ import SwiftUI
     }
     @objc private func quit() { NSApp.terminate(nil) }
     func applicationWillTerminate(_ notification: Notification) { operation?.cancel(); ocr.cancel(); notes.hide(); store.save() }
+}
+
+/// The badge must not intercept clicks on the status item underneath it.
+private final class UpdateDot: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
