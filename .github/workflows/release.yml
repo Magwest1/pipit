@@ -55,6 +55,7 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
       TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release-please.outputs.tag_name }}
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.tag == '' }}
     steps:
@@ -70,6 +71,7 @@ jobs:
 
       - name: Validate signing secrets
         env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
@@ -77,7 +79,7 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           missing=0
-          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER; do
+          for name in SPARKLE_PUBLIC_KEY SPARKLE_PRIVATE_KEY MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER; do
             if [ -z "${!name:-}" ]; then echo "::error::Secret $name is not set (see docs/RELEASING.md)"; missing=1; fi
           done
           exit $missing
@@ -183,6 +185,11 @@ jobs:
           echo "ZIP=$zip" >> "$GITHUB_ENV"
           cat build/SHA256SUMS.txt
 
+      - name: Sign update archive and generate appcast
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: scripts/make-appcast.sh
+
       - name: Upload dry-run artifact
         if: env.DRY_RUN == 'true'
         uses: actions/upload-artifact@v7
@@ -192,6 +199,7 @@ jobs:
             ${{ env.DMG }}
             ${{ env.ZIP }}
             build/SHA256SUMS.txt
+            build/appcast.xml
           if-no-files-found: error
           retention-days: 7
 
@@ -199,7 +207,7 @@ jobs:
         if: env.DRY_RUN != 'true'
         run: |
           set -euo pipefail
-          gh release upload "$TAG" "$DMG" "$ZIP" build/SHA256SUMS.txt --clobber
+          gh release upload "$TAG" "$DMG" "$ZIP" build/SHA256SUMS.txt build/appcast.xml --clobber
           gh release edit "$TAG" --title "Pipit $TAG" --draft=false --latest
 
       - name: Clean up signing material
