@@ -32,8 +32,12 @@ struct NotePanelColumns {
 
 final class ScratchPanel: NSPanel {
     var onNewNote: (() -> Void)?
+    var onSettings: (() -> Void)?
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if modifiers == .command, event.charactersIgnoringModifiers == ",", let onSettings {
+            onSettings(); return true
+        }
         if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "n", let onNewNote {
             onNewNote(); return true
         }

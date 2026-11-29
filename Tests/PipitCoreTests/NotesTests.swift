@@ -15,6 +15,27 @@ final class NotesTests: XCTestCase {
         let editing = Note(text: "draft", now: old)
         XCTAssertEqual(Retention.sweep([pinned, editing], now: now, editing: editing.id), [pinned, editing])
     }
+    func testAllRetentionDurationsAndExactBoundaries() throws {
+        let expected: [TimeInterval?] = [3600, 43200, 86400, 604800, 2592000, 7776000, 31536000, nil]
+        XCTAssertEqual(RetentionDuration.allCases.map(\.interval), expected)
+        for duration in RetentionDuration.allCases {
+            guard let interval = duration.interval else { continue }
+            let note = Note(text: "Expires", now: now.addingTimeInterval(-interval))
+            XCTAssertNil(Retention.sweep([note], now: now.addingTimeInterval(-1), archiveAfter: duration).first?.clearedAt)
+            let archived = Retention.sweep([note], now: now, archiveAfter: duration)
+            XCTAssertEqual(archived.first?.clearedAt, now)
+            XCTAssertEqual(Retention.sweep(archived, now: now.addingTimeInterval(interval - 1), flushAfter: duration).count, 1)
+            XCTAssertTrue(Retention.sweep(archived, now: now.addingTimeInterval(interval), flushAfter: duration).isEmpty)
+        }
+    }
+    func testNeverDisablesEachStageIndependently() {
+        let note = Note(text: "Keep", now: now.addingTimeInterval(-1000 * 86400))
+        XCTAssertEqual(Retention.sweep([note], now: now, archiveAfter: .never, flushAfter: .hour), [note])
+        var archived = note
+        archived.clearedAt = note.lastUsed
+        XCTAssertEqual(Retention.sweep([archived], now: now, archiveAfter: .hour, flushAfter: .never), [archived])
+        XCTAssertTrue(Retention.sweep([archived], now: now, archiveAfter: .never, flushAfter: .hour).isEmpty)
+    }
     func testAtomicPersistenceAndCorruptionIsReported() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

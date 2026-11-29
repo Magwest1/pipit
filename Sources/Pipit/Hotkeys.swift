@@ -47,6 +47,9 @@ struct KeyBinding: Codable, Equatable {
         }
     }
     func set(_ value: KeyBinding, id: UInt32) throws {
+        guard !(value.key == UInt32(kVK_ANSI_Comma) && value.modifiers == UInt32(cmdKey)) else {
+            throw NSError(domain: "Pipit", code: 1, userInfo: [NSLocalizedDescriptionKey: "⌘, is reserved for Settings. Choose another shortcut."])
+        }
         guard value != binding(id == 1 ? 2 : 1) else {
             throw NSError(domain: "Pipit", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose different shortcuts for notes and OCR."])
         }

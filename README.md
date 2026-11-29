@@ -14,20 +14,20 @@ Initial implementation. Screenshots, clipboard behavior, focus across Spaces, an
 - **⇧⌘1:** a wider, translucent scratchpad anchored at the top right. An unfinished draft sits above two visible saved cards, with older cards fading at the scroll edge.
 - **⌘Enter:** save the draft into the stack and focus a fresh one. Hiding or swiping the draft preserves it in edit, including across app restarts. Return and Shift–Enter insert line breaks.
 - Swipe the top draft **left** for **Copy / Archive**, or **right** to hide the notes while preserving the draft.
-- Swipe a saved card **right** to move it to the seven-day restore archive. Swipe **left** to reveal a small, text-only **Copy / Archive** tray. Archive slides the notes left and opens a full-height, independently scrollable recovery stack on the right. Restore brings a card back without disturbing the draft; Close or Escape dismisses the archive.
+- Swipe a saved card **right** to move it to the restore archive. Swipe **left** to reveal a small, text-only **Copy / Archive** tray. Archive slides the notes left and opens a full-height, independently scrollable recovery stack on the right. Restore brings a card back without disturbing the draft; Close or Escape dismisses the archive.
 - Scrolling continues across the transparent spaces between cards. Horizontal swipes follow macOS scrolling preferences and remain attached to their starting card until the gesture ends.
 - On a mouse, drag the card’s edge to swipe; drag within its text to select. Saved text edits directly in place, with ordinary ⌘C and undo. Option-scroll moves within a long note; normal scrolling moves through the stack.
 - Right-click the card’s edge for Keep/Unpin and other note actions. **Restore Notes…** in the menu bar reaches the archive even when the saved stack is empty.
-- **⇧⌘2:** select a screen region, run local LightOnOCR-3-1B through MLX, and copy the completed result.
-- Customizable shortcuts in Settings, with conflict handling.
-- Unpinned notes clear after seven days without editing or copying; recover them for another seven days. Pinned and actively edited notes stay.
+- **⇧⌘2:** select a screen region, run local LightOnOCR-3-1B through MLX, copy the completed result, and automatically save it as a note.
+- Native Settings from the menu bar or **⌘,**, with customizable shortcuts and conflict handling.
+- Choose when inactive notes archive and when archived notes permanently delete: **1h, 12h, 1d, 7d, 30d, 90d, 1y, or Never** for each stage. Both default to seven days. Editing or copying renews inactivity; pinned and actively edited notes stay. Changes apply immediately.
 - Autosave across restarts. Opening the panel does not renew every note's lifetime.
 - Clipboard changes made while OCR runs are preserved; use Copy Last OCR Result from the menu.
 - Launch at login. No account or server required.
 
 Choose **Install OCR Model** from the menu to download the pinned model (approximately 2.02 GB). OCR then loads only local model files. macOS screen-recording permission is requested when you first capture. Screenshots are temporary and deleted when processing finishes or is cancelled. The idle OCR worker unloads after 60 seconds and under memory pressure.
 
-Notes live in `~/Library/Application Support/Pipit/notes.json`; `draft.json` remembers which note is unfinished; models live in `~/Library/Application Support/Pipit/Models`. The app imports clipboard text only when asked; it does not maintain clipboard history. OCR produces Markdown. Last OCR text is held only in memory until quit.
+Notes default to `~/Library/Application Support/Pipit/notes.json`; `draft.json` remembers which note is unfinished. Choose a different notes folder in Settings to move notes, the archive, and the unfinished draft together. Existing note files in a destination folder are never overwritten. Models live in `~/Library/Application Support/Pipit/Models`. The app imports clipboard text only when asked; it does not maintain clipboard history. OCR produces Markdown. Every successful, nonempty OCR result is saved as a note in your chosen notes folder, including when the clipboard changes during processing. The last result also stays available in the menu until quit.
 
 ## Build
 

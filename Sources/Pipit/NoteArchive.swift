@@ -15,7 +15,7 @@ struct ArchiveNotesView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Archive").font(.system(size: 19, weight: .semibold))
-                        Text("Clears after 7 days").font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(store.flushAfter == .never ? "Kept until restored" : "Deletes after \(store.flushAfter.rawValue)").font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("Close", action: close).buttonStyle(.plain)
@@ -55,8 +55,11 @@ struct ArchiveNotesView: View {
             .onExitCommand(perform: close)
     }
     private func expiry(_ note: Note) -> String {
-        let remaining = max(1, Int(ceil(((note.clearedAt ?? Date()).addingTimeInterval(Retention.interval).timeIntervalSinceNow) / 86400)))
-        return remaining == 1 ? "Clears within a day" : "Clears in \(remaining) days"
+        guard let interval = store.flushAfter.interval else { return "Never auto-deletes" }
+        let seconds = (note.clearedAt ?? Date()).addingTimeInterval(interval).timeIntervalSinceNow
+        if seconds < 3600 { return "Deletes within an hour" }
+        if seconds < 86400 { return "Deletes in \(Int(ceil(seconds / 3600))) hours" }
+        return "Deletes in \(Int(ceil(seconds / 86400))) days"
     }
 }
 
