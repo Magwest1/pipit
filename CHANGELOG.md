@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/Magwest1/pipit/compare/v0.3.0...v0.4.0) (2026-11-29)
+
+
+### Features
+
+* add daily native updates with one-click menu installation ([#7](https://github.com/Magwest1/pipit/issues/7)) ([a94af10](https://github.com/Magwest1/pipit/commit/a94af106527bbd3992a632776b00fae490142c14))
+* **notes:** expand overflowing notes from a faded read more bar ([#6](https://github.com/Magwest1/pipit/issues/6)) ([8336710](https://github.com/Magwest1/pipit/commit/833671041106bbf5286fef97241ec3d76ccfbb41))
+
 ## [0.3.0](https://github.com/Magwest1/pipit/compare/v0.2.0...v0.3.0) (2026-11-29)
 
 
