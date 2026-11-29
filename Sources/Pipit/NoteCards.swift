@@ -36,7 +36,7 @@ struct NotesView: View {
                 .padding(.top, 20).padding(.bottom, 40)
                 .contentShape(Rectangle())
             }
-            .scrollIndicators(.hidden).frame(height: 288)
+            .scrollIndicators(.hidden).frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .mask {
                 LinearGradient(stops: [.init(color: .black, location: 0),
@@ -57,13 +57,12 @@ struct NotesView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: history.map(\.id))
     }
     private func card(_ note: Note, draft: Bool) -> some View {
-        SwipeNoteCard(draft: draft, height: draft ? 184 : 104,
+        ExpandableNoteCard(note: note, draft: draft,
                       copy: { store.copy(note.id) }, archive: { store.clear(note.id) },
                       openArchive: { presentation.requestArchive(true) }, dismiss: dismiss,
-                      menu: { contextMenu(note, draft: draft) }) { scroll in
+                      menu: { contextMenu(note, draft: draft) },
+                      editor: { scroll in editor(note, draft: draft, scroll: scroll) }) {
             ZStack(alignment: .bottomLeading) {
-                editor(note, draft: draft, scroll: scroll)
-                    .padding(.horizontal, 18).padding(.vertical, 12)
                 if draft, let error = store.error {
                     Text(error).font(.caption2).foregroundStyle(.red).lineLimit(2).padding(12).help(error)
                 }
@@ -111,6 +110,85 @@ struct NotesView: View {
                        }, onSubmit: {
                            if store.submit(note.id) { requestFocus(store.composerID) }
                        }, onDismiss: exit, onCopy: { store.touch(note.id) })
+    }
+}
+
+/// Shares the overflow treatment between the composer and compact history cards.
+private struct ExpandableNoteCard<Overlay: View>: View {
+    let note: Note
+    let draft: Bool
+    let copy: () -> Void
+    let archive: () -> Void
+    let openArchive: () -> Void
+    let dismiss: () -> Void
+    let menu: () -> NSMenu
+    let editor: (@escaping (NSEvent) -> Void) -> NoteTextEditor
+    @ViewBuilder let overlay: Overlay
+    @Environment(\.noteColumnWidth) private var columnWidth
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var expanded = false
+
+    private var collapsedHeight: CGFloat { draft ? 184 : 104 }
+    private var textHeight: CGFloat {
+        NoteTextEditor.contentHeight(note.text, fontSize: draft ? 17 : 16, width: columnWidth - 76)
+    }
+    private var overflows: Bool { textHeight > collapsedHeight - 24 }
+    private var showsFooter: Bool { overflows || expanded }
+    private var height: CGFloat {
+        expanded ? min(draft ? 360 : .greatestFiniteMagnitude,
+                       max(collapsedHeight, textHeight + 24 + 32)) : collapsedHeight
+    }
+
+    var body: some View {
+        SwipeNoteCard(draft: draft, height: height, copy: copy, archive: archive,
+                      openArchive: openArchive, dismiss: dismiss, menu: menu) { scroll in
+            ZStack(alignment: .bottom) {
+                noteEditor(scroll)
+                    .padding(.horizontal, 18).padding(.top, 12)
+                    .padding(.bottom, expanded ? 44 : 12)
+                    .mask(alignment: .bottom) {
+                        if showsFooter && !expanded {
+                            VStack(spacing: 0) {
+                                Rectangle()
+                                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                                    .frame(height: 42)
+                            }
+                        } else { Rectangle() }
+                    }
+                if showsFooter {
+                    Button {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { expanded.toggle() }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(expanded ? "Show less" : "Read more")
+                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        }
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity).frame(height: 32)
+                        .padding(.top, expanded ? 0 : 16)
+                        .background {
+                            LinearGradient(stops: [
+                                .init(color: .clear, location: 0),
+                                .init(color: Color(red: 0.08, green: 0.12, blue: 0.16).opacity(0.92), location: expanded ? 0 : 0.4),
+                                .init(color: Color(red: 0.08, green: 0.12, blue: 0.16), location: 1)
+                            ], startPoint: .top, endPoint: .bottom)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(expanded ? "Show less of note" : "Read full note")
+                }
+                overlay
+            }
+        }
+    }
+
+    private func noteEditor(_ scroll: @escaping (NSEvent) -> Void) -> NoteTextEditor {
+        var view = editor(scroll)
+        // The expanded composer scrolls internally; saved notes grow inside the history list.
+        view.scrollsStack = !draft
+        return view
     }
 }
 

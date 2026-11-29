@@ -3,6 +3,19 @@ import XCTest
 @testable import Pipit
 
 final class NoteEditorTests: XCTestCase {
+    @MainActor func testOverflowMeasurementIncludesWrappedAndTrailingLines() async {
+        _ = NSApplication.shared
+        let short = NoteTextEditor.contentHeight("A short note", fontSize: 16, width: 424)
+        XCTAssertLessThan(short, 80, "A compact card should not show Read more for a short note")
+        let multiline = NoteTextEditor.contentHeight(String(repeating: "Line\n", count: 12), fontSize: 16, width: 424)
+        XCTAssertGreaterThan(multiline, 160, "Long notes must overflow both card sizes")
+        let text = String(repeating: "A wrapped note with several words. ", count: 10)
+        XCTAssertGreaterThan(NoteTextEditor.contentHeight(text, fontSize: 16, width: 200),
+                             NoteTextEditor.contentHeight(text, fontSize: 16, width: 424))
+        XCTAssertGreaterThan(NoteTextEditor.contentHeight("Line\n", fontSize: 16, width: 424),
+                             NoteTextEditor.contentHeight("Line", fontSize: 16, width: 424))
+    }
+
     @MainActor func testAutosaveRefreshPreservesSelectionAndNewNoteResetsIt() async {
         _ = NSApplication.shared
         let view = NoteEditorTextView()

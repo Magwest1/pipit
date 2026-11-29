@@ -3,6 +3,18 @@ import SwiftUI
 
 /// A native plain-text field that keeps selection and undo intact across autosaves.
 struct NoteTextEditor: NSViewRepresentable {
+    /// Measure using the same font, wrapping, and zero padding as the native editor.
+    static func contentHeight(_ text: String, fontSize: CGFloat, width: CGFloat) -> CGFloat {
+        let storage = NSTextStorage(string: text, attributes: [.font: NSFont.systemFont(ofSize: fontSize)])
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: NSSize(width: max(1, width), height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        layout.ensureLayout(for: container)
+        return ceil(max(layout.usedRect(for: container).maxY, layout.extraLineFragmentRect.maxY))
+    }
+
     @Binding var text: String
     let noteID: UUID
     let fontSize: CGFloat
