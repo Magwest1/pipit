@@ -55,12 +55,15 @@ final class NoteArchiveTests: XCTestCase {
         // Reinsert an expired record to verify opening itself sweeps the archive.
         store.notes.append(expired)
         let controller = NotesPanel(store: store)
-        controller.panel.setFrameOrigin(NSPoint(x: 100, y: 100))
+        controller.panel.setFrame(NSRect(x: 100, y: 100, width: 500, height: 720), display: false)
         let right = controller.panel.frame.maxX
+        let top = controller.panel.frame.maxY
         controller.presentation.requestArchive(true)
         XCTAssertTrue(controller.presentation.columns.showsArchive)
         XCTAssertEqual(controller.panel.frame.maxX, right, accuracy: 0.01)
         XCTAssertEqual(controller.panel.frame.width, controller.presentation.columns.total, accuracy: 0.01)
+        XCTAssertEqual(controller.panel.frame.height, 720, accuracy: 0.01)
+        XCTAssertEqual(controller.panel.frame.maxY, top, accuracy: 0.01)
         XCTAssertEqual(store.composerID, draft)
         XCTAssertEqual(store.notes.first { $0.id == draft }, original)
         XCTAssertNil(store.notes.first { $0.id == expired.id })
@@ -71,5 +74,7 @@ final class NoteArchiveTests: XCTestCase {
         controller.presentation.requestArchive(false)
         XCTAssertEqual(controller.panel.frame.maxX, right, accuracy: 0.01)
         XCTAssertEqual(controller.panel.frame.width, 500, accuracy: 0.01)
+        XCTAssertEqual(controller.panel.frame.height, 720, accuracy: 0.01)
+        XCTAssertEqual(controller.panel.frame.maxY, top, accuracy: 0.01)
     }
 }

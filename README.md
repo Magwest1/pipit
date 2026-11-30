@@ -11,7 +11,7 @@ Initial implementation. Screenshots, clipboard behavior, focus across Spaces, an
 
 ## Features
 
-- **⇧⌘1:** a wider, translucent scratchpad anchored at the top right. An unfinished draft sits above two visible saved cards, with older cards fading at the scroll edge.
+- **⇧⌘1:** a wider, translucent scratchpad anchored at the right, filling the screen’s available height. An unfinished draft sits above saved cards, with a bottom fade when more cards remain below the scroll edge.
 - **⌘Enter:** save the draft into the stack and focus a fresh one. Hiding or swiping the draft preserves it in edit, including across app restarts. Return and Shift–Enter insert line breaks.
 - Swipe the top draft **left** for **Copy / Archive**, or **right** to hide the notes while preserving the draft.
 - Swipe a saved card **right** to move it to the restore archive. Swipe **left** to reveal a small, text-only **Copy / Archive** tray. Archive slides the notes left and opens a full-height, independently scrollable recovery stack on the right. Restore brings a card back without disturbing the draft; Close or Escape dismisses the archive.

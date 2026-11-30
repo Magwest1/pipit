@@ -23,7 +23,7 @@ struct ArchiveNotesView: View {
                         .padding(.vertical, 10).contentShape(Rectangle())
                 }.padding(18)
             }.padding(.horizontal, 20)
-            ScrollView(.vertical) {
+            BottomFadingScrollView {
                 LazyVStack(spacing: 10) {
                     if notes.isEmpty {
                         NoteCardSurface {
@@ -49,8 +49,7 @@ struct ArchiveNotesView: View {
                     }
                 }.padding(.horizontal, 20).padding(.top, 2).padding(.bottom, 28)
                     .contentShape(Rectangle())
-            }.scrollIndicators(.hidden)
-                .background(Color(nsColor: .windowBackgroundColor).opacity(0.01))
+            }
         }.padding(.top, 14).padding(.bottom, 18)
             .onExitCommand(perform: close)
     }
