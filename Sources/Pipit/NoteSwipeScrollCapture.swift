@@ -19,10 +19,11 @@ import AppKit
             NSCursor.closedHand.push(); cursorLocked = true
         }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            MainActor.assumeIsolated {
-                guard let self else { return event }
-                return self.handle(event, in: event.window) ? nil : event
+            let handled = MainActor.assumeIsolated {
+                guard let self else { return false }
+                return self.handle(event, in: event.window)
             }
+            return handled ? nil : event
         }
     }
     /// `eventWindow` is explicit so ownership can be tested without posting OS input.

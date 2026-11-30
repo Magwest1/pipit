@@ -26,6 +26,13 @@ struct NotesView: View {
     }
     private var notesColumn: some View {
         VStack(spacing: 0) {
+            if let error = store.error {
+                Text(error).font(.callout).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .padding(.horizontal, 20).padding(.bottom, 10)
+            }
             if let id = store.composerID, let note = store.notes.first(where: { $0.id == id && $0.clearedAt == nil }) {
                 card(note, draft: true).id(note.id)
             }
@@ -54,14 +61,7 @@ struct NotesView: View {
                       copy: { store.copy(note.id) }, archive: { store.clear(note.id) },
                       openArchive: { presentation.requestArchive(true) }, dismiss: dismiss,
                       menu: { contextMenu(note, draft: draft) },
-                      editor: { scroll in editor(note, draft: draft, scroll: scroll) }) {
-            ZStack(alignment: .bottomLeading) {
-                if draft, let error = store.error {
-                    Text(error).font(.caption2).foregroundStyle(.red).lineLimit(2).padding(12).help(error)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+                      editor: { scroll in editor(note, draft: draft, scroll: scroll) })
         .accessibilityAction(named: Text("Copy note")) { store.copy(note.id) }
         .accessibilityAction(named: Text("Open archive")) { presentation.requestArchive(true) }
         .accessibilityAction(named: Text(draft ? "Hide notes" : "Move note to archive")) {
@@ -107,7 +107,7 @@ struct NotesView: View {
 }
 
 /// Shares the overflow treatment between the composer and compact history cards.
-private struct ExpandableNoteCard<Overlay: View>: View {
+private struct ExpandableNoteCard: View {
     let note: Note
     let draft: Bool
     let copy: () -> Void
@@ -116,7 +116,6 @@ private struct ExpandableNoteCard<Overlay: View>: View {
     let dismiss: () -> Void
     let menu: () -> NSMenu
     let editor: (@escaping (NSEvent) -> Void) -> NoteTextEditor
-    @ViewBuilder let overlay: Overlay
     @Environment(\.noteColumnWidth) private var columnWidth
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expanded = false
@@ -172,7 +171,6 @@ private struct ExpandableNoteCard<Overlay: View>: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(expanded ? "Show less of note" : "Read full note")
                 }
-                overlay
             }
         }
     }

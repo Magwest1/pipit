@@ -66,14 +66,14 @@ import SwiftUI
         menu.addItem(.separator())
         add("Quick Notes · \(hotkeys.binding(1).label)", #selector(toggleNotes), to: menu)
         add("Restore Notes…", #selector(restoreNotes), to: menu)
-        add("Capture Text · \(hotkeys.binding(2).label)", #selector(captureText), to: menu).isEnabled = !ocr.busy && !capturePending
-        if ocr.busy { add("Cancel OCR", #selector(cancelOCR), to: menu) }
+        add("Capture Text · \(hotkeys.binding(2).label)", #selector(captureText), to: menu).isEnabled = operation == nil && !ocr.busy && !capturePending
+        if ocr.busy || operation != nil { add("Cancel OCR", #selector(cancelOCR), to: menu) }
         if latestText != nil {
             add("Copy Last OCR Result", #selector(copyLast), to: menu)
             add("Add Last OCR Result to Notes", #selector(saveLast), to: menu)
         }
         menu.addItem(.separator())
-        add(ocr.installed ? "Reinstall OCR Model…" : "Install OCR Model… (2.02 GB)", #selector(installModel), to: menu).isEnabled = !ocr.busy
+        add(ocr.installed ? "Reinstall OCR Model…" : "Install OCR Model… (2.02 GB)", #selector(installModel), to: menu).isEnabled = operation == nil && !ocr.busy
         add("Settings…", #selector(showSettings), to: menu).keyEquivalent = ","
         let login = add("Launch at Login", #selector(toggleLogin), to: menu)
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -121,7 +121,7 @@ import SwiftUI
     @objc private func toggleNotes() { notes.toggle() }
     @objc private func captureText() { startCapture() }
     private func startCapture() {
-        guard !ocr.busy, !capturePending else { return }
+        guard operation == nil, !ocr.busy, !capturePending else { return }
         guard ocr.installed else { installModel(); return }
         guard CGPreflightScreenCaptureAccess() else {
             _ = CGRequestScreenCaptureAccess()
@@ -138,8 +138,11 @@ import SwiftUI
                 do {
                     let image = try await self.capture.image(screen: screen, rect: rect)
                     try Task.checkCancellation()
-                    let path = FileManager.default.temporaryDirectory.appendingPathComponent("pipit-\(UUID().uuidString).png")
-                    temporary = path
+                    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("pipit-\(UUID().uuidString)", isDirectory: true)
+                    temporary = directory
+                    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
+                                                            attributes: [.posixPermissions: 0o700])
+                    let path = directory.appendingPathComponent("capture.png")
                     guard let destination = CGImageDestinationCreateWithURL(path as CFURL, "public.png" as CFString, 1, nil) else {
                         throw NSError(domain: "Pipit", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not prepare the screenshot."])
                     }
@@ -155,7 +158,13 @@ import SwiftUI
                         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
                         self.setStatus("Text copied")
                     } else { self.setStatus("Text ready · Copy Last OCR Result") }
-                } catch { self.setStatus(error.localizedDescription) }
+                    if let error = self.store.error {
+                        self.setStatus("Text ready · notes could not be saved")
+                        self.showError(error)
+                    }
+                } catch {
+                    self.setStatus(Task.isCancelled ? "OCR cancelled" : error.localizedDescription)
+                }
             }
         }
         // Cancellation from the selection view also releases the pending state.
@@ -168,7 +177,7 @@ import SwiftUI
     }
     @objc private func saveLast() { if let latestText { store.add(latestText); notes.show() } }
     @objc private func installModel() {
-        guard !ocr.busy else { return }
+        guard operation == nil, !ocr.busy, !capturePending else { return }
         let alert = NSAlert(); alert.messageText = "Install local OCR?"
         alert.informativeText = "Download LightOnOCR-3-1B (about 2.02 GB). After installation, screenshots are processed on this Mac."
         alert.addButton(withTitle: "Download"); alert.addButton(withTitle: "Cancel")
@@ -177,7 +186,7 @@ import SwiftUI
         operation = Task {
             defer { operation = nil }
             do { try await ocr.install(); setStatus("OCR ready") }
-            catch { setStatus(error.localizedDescription) }
+            catch { setStatus(Task.isCancelled ? "OCR cancelled" : error.localizedDescription) }
         }
     }
     @objc private func toggleLogin() {

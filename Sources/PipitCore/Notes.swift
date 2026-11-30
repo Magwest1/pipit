@@ -33,10 +33,10 @@ public enum Retention {
     public static let interval: TimeInterval = 7 * 24 * 60 * 60
     public static func sweep(_ notes: [Note], now: Date, editing: UUID? = nil,
                              archiveAfter: RetentionDuration = .week,
-                             flushAfter: RetentionDuration = .week) -> [Note] {
+                             flushAfter: RetentionDuration = .week, protected: Set<UUID> = []) -> [Note] {
         notes.compactMap { original in
             var note = original
-            guard note.id != editing else { return note }
+            guard note.id != editing, !protected.contains(note.id) else { return note }
             if let cleared = note.clearedAt {
                 return flushAfter.interval.map { now.timeIntervalSince(cleared) >= $0 } == true ? nil : note
             }
@@ -54,13 +54,20 @@ public struct NoteFile {
     public init(url: URL) { self.url = url }
     public func load() throws -> [Note] {
         guard FileManager.default.fileExists(atPath: url.path) else { return [] }
-        return try JSONDecoder().decode([Note].self, from: Data(contentsOf: url))
+        return try Self.decode(Data(contentsOf: url))
     }
-    public func save(_ notes: [Note]) throws {
+    public static func decode(_ data: Data) throws -> [Note] {
+        let notes = try JSONDecoder().decode([Note].self, from: data)
+        guard Set(notes.map(\.id)).count == notes.count else { throw CocoaError(.fileReadCorruptFile) }
+        return notes
+    }
+    @discardableResult public func save(_ notes: [Note]) throws -> Data {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
-        try JSONEncoder().encode(notes).write(to: url, options: [.atomic])
+        let data = try JSONEncoder().encode(notes)
+        try data.write(to: url, options: [.atomic])
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        return data
     }
 }
 
