@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.1](https://github.com/Magwest1/pipit/compare/v0.4.0...v0.4.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* fill available screen height and fade overflowing notes ([5c2e030](https://github.com/Magwest1/pipit/commit/5c2e0305d88887a4d16d86ee5eec0550211e8156))
+* fill screen height and fade overflowing notes ([1851ec4](https://github.com/Magwest1/pipit/commit/1851ec416cd080f02698d033547e0c56f0cb8587))
+* protect drafts and harden UI file handling ([#11](https://github.com/Magwest1/pipit/issues/11)) ([e21ccfd](https://github.com/Magwest1/pipit/commit/e21ccfd03397bf270f79ba0ea061b8574034a0db))
+
 ## [0.4.0](https://github.com/Magwest1/pipit/compare/v0.3.0...v0.4.0) (2026-11-29)
 
 
