@@ -18,6 +18,8 @@ import PipitCore
     }
     var storageDirectory: URL { file.url.deletingLastPathComponent() }
     private var writable = true
+    private var savedNotesData: Data?
+    private var savedDraftData: Data?
     init(fileURL: URL? = nil, defaults: UserDefaults = .standard) {
         self.defaults = defaults
         archiveAfter = defaults.string(forKey: "archiveAfter").flatMap(RetentionDuration.init(rawValue:)) ?? .week
@@ -28,10 +30,13 @@ import PipitCore
         file = NoteFile(url: fileURL ?? (savedDirectory ?? root).appendingPathComponent("notes.json"))
         draftFile = file.url.deletingLastPathComponent().appendingPathComponent("draft.json")
         do {
-            notes = try file.load()
-            if let data = try? Data(contentsOf: draftFile),
-               let id = try? JSONDecoder().decode(UUID.self, from: data),
-               notes.contains(where: { $0.id == id && $0.clearedAt == nil }) { composerID = id }
+            savedNotesData = try Self.existingData(at: file.url)
+            notes = try savedNotesData.map(NoteFile.decode) ?? []
+            savedDraftData = try Self.existingData(at: draftFile)
+            if let data = savedDraftData {
+                let id = try JSONDecoder().decode(UUID.self, from: data)
+                if notes.contains(where: { $0.id == id && $0.clearedAt == nil }) { composerID = id }
+            }
         }
         catch { self.error = "Could not read saved notes. The original file has been preserved: \(error.localizedDescription)"; writable = false }
     }
@@ -58,25 +63,48 @@ import PipitCore
     @discardableResult func submit(_ id: UUID) -> Bool {
         guard let i = notes.firstIndex(where: { $0.id == id && $0.clearedAt == nil }),
               !notes[i].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        let previousNotes = notes
+        let previousComposer = composerID
+        let previousEditing = editing
         notes[i].lastUsed = Date()
-        guard persist() else { return false }
-        if id == composerID { newDraft() }
-        else { editing = composerID }
+        if id == composerID {
+            let draft = Note()
+            notes.insert(draft, at: 0)
+            composerID = draft.id
+        }
+        editing = composerID
+        guard persist() else {
+            notes = previousNotes; composerID = previousComposer; editing = previousEditing
+            return false
+        }
         return true
     }
     func save() { _ = persist() }
     private func persist() -> Bool {
         guard writable else { return false }
         do {
-            try file.save(notes)
+            guard try Self.existingData(at: file.url) == savedNotesData,
+                  try Self.existingData(at: draftFile) == savedDraftData else {
+                throw NSError(domain: "Pipit", code: 3, userInfo: [NSLocalizedDescriptionKey:
+                    "The note files changed outside Pipit. Your edits remain in memory. Preserve them before reopening Pipit to load the changed files."])
+            }
+            savedNotesData = try file.save(notes)
             if let composerID {
-                try JSONEncoder().encode(composerID).write(to: draftFile, options: .atomic)
+                let data = try JSONEncoder().encode(composerID)
+                try data.write(to: draftFile, options: .atomic)
+                savedDraftData = data
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: draftFile.path)
             } else if FileManager.default.fileExists(atPath: draftFile.path) {
                 try FileManager.default.removeItem(at: draftFile)
+                savedDraftData = nil
             }
             error = nil; return true
         }
         catch { self.error = "Could not save notes: \(error.localizedDescription)"; return false }
+    }
+    private static func existingData(at url: URL) throws -> Data? {
+        do { return try Data(contentsOf: url) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
     }
     @discardableResult func add(_ text: String = "", edit: Bool = true) -> UUID {
         let note = Note(text: text); notes.insert(note, at: 0)
@@ -113,7 +141,7 @@ import PipitCore
         let restored = notes.remove(at: i); notes.insert(restored, at: 0); save()
     }
     func sweep() {
-        notes = Retention.sweep(notes, now: Date(), editing: editing, archiveAfter: archiveAfter, flushAfter: flushAfter)
+        notes = Retention.sweep(notes, now: Date(), editing: editing, archiveAfter: archiveAfter, flushAfter: flushAfter, protected: Set([composerID].compactMap { $0 }))
         save()
     }
 

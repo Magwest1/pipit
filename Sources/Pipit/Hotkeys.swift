@@ -26,6 +26,10 @@ struct KeyBinding: Codable, Equatable {
             return noErr
         }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &handler)
     }
+    deinit {
+        references.forEach { UnregisterEventHotKey($0) }
+        if let handler { RemoveEventHandler(handler) }
+    }
     func binding(_ id: UInt32) -> KeyBinding {
         if let data = UserDefaults.standard.data(forKey: "hotkey.\(id)"),
            let binding = try? JSONDecoder().decode(KeyBinding.self, from: data) { return binding }
@@ -50,7 +54,8 @@ struct KeyBinding: Codable, Equatable {
         guard !(value.key == UInt32(kVK_ANSI_Comma) && value.modifiers == UInt32(cmdKey)) else {
             throw NSError(domain: "Pipit", code: 1, userInfo: [NSLocalizedDescriptionKey: "⌘, is reserved for Settings. Choose another shortcut."])
         }
-        guard value != binding(id == 1 ? 2 : 1) else {
+        let other = binding(id == 1 ? 2 : 1)
+        guard value.key != other.key || value.modifiers != other.modifiers else {
             throw NSError(domain: "Pipit", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose different shortcuts for notes and OCR."])
         }
         let old = binding(id)
@@ -70,6 +75,11 @@ final class ShortcutButton: NSButton {
     override var acceptsFirstResponder: Bool { true }
     override func mouseDown(with event: NSEvent) {
         oldTitle = title; recording = true; title = "Press shortcut…"; window?.makeFirstResponder(self)
+    }
+    override func resignFirstResponder() -> Bool {
+        let accepted = super.resignFirstResponder()
+        if accepted && recording { recording = false; title = oldTitle }
+        return accepted
     }
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard recording else { return super.performKeyEquivalent(with: event) }

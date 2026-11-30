@@ -53,7 +53,12 @@ final class SelectionView: NSView {
     override func mouseUp(with event: NSEvent) {
         end = convert(event.locationInWindow, from: nil)
         guard let start, let end else { done?(nil); return }
-        done?(CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)))
+        let rect = Self.selection(from: start, to: end, in: bounds)
+        done?(rect.isNull || rect.isEmpty ? nil : rect)
+    }
+    static func selection(from start: NSPoint, to end: NSPoint, in bounds: CGRect) -> CGRect {
+        CGRect(x: min(start.x, end.x), y: min(start.y, end.y),
+               width: abs(end.x - start.x), height: abs(end.y - start.y)).intersection(bounds)
     }
     override func keyDown(with event: NSEvent) { if event.keyCode == 53 { done?(nil) } }
     override func draw(_ dirtyRect: NSRect) {
