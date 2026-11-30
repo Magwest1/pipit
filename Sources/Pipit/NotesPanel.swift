@@ -3,7 +3,7 @@ import SwiftUI
 
 enum NotePanelLayout {
     static let width: CGFloat = 500
-    static let height: CGFloat = 504
+    static let initialHeight: CGFloat = 504
     static let archiveWidth: CGFloat = 320
 }
 
@@ -54,7 +54,7 @@ final class ScratchPanel: NSPanel {
     private var outside: Any?
     init(store: NoteStore) {
         self.store = store
-        panel = ScratchPanel(contentRect: NSRect(x: 0, y: 0, width: NotePanelLayout.width, height: NotePanelLayout.height),
+        panel = ScratchPanel(contentRect: NSRect(x: 0, y: 0, width: NotePanelLayout.width, height: NotePanelLayout.initialHeight),
                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
         panel.title = "Pipit Notes"
@@ -84,8 +84,10 @@ final class ScratchPanel: NSPanel {
         store.beginSession()
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         if let frame = screen?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: max(frame.minX, frame.maxX - panel.frame.width - 8),
-                                        y: max(frame.minY, frame.maxY - panel.frame.height - 8)))
+            presentation.apply(presentation.columns.showsArchive, availableWidth: max(1, frame.width - 16))
+            panel.setFrame(NSRect(x: max(frame.minX, frame.maxX - presentation.columns.total - 8),
+                                  y: frame.minY, width: presentation.columns.total, height: frame.height),
+                           display: true)
         }
         panel.makeKeyAndOrderFront(nil)
         if outside == nil {
@@ -105,8 +107,8 @@ final class ScratchPanel: NSPanel {
         let right = min(panel.frame.maxX, (visible.map { $0.maxX - 8 } ?? panel.frame.maxX))
         let top = panel.frame.maxY
         presentation.apply(show, availableWidth: max(1, (visible?.width ?? 836) - 16))
-        let target = NSRect(x: right - presentation.columns.total, y: top - NotePanelLayout.height,
-                            width: presentation.columns.total, height: NotePanelLayout.height)
+        let target = NSRect(x: right - presentation.columns.total, y: top - panel.frame.height,
+                            width: presentation.columns.total, height: panel.frame.height)
         panel.setFrame(target, display: true,
                        animate: panel.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }

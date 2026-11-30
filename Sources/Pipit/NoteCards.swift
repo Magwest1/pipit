@@ -14,10 +14,10 @@ struct NotesView: View {
             notesColumn.environment(\.noteColumnWidth, presentation.columns.notes)
             if presentation.columns.showsArchive {
                 ArchiveNotesView(store: store, close: { presentation.requestArchive(false) })
-                    .frame(width: presentation.columns.archive, height: NotePanelLayout.height)
+                    .frame(width: presentation.columns.archive)
             }
         }
-        .frame(width: presentation.columns.total, height: NotePanelLayout.height, alignment: .topLeading)
+        .frame(width: presentation.columns.total, alignment: .topLeading)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     private func exit() {
@@ -29,24 +29,17 @@ struct NotesView: View {
             if let id = store.composerID, let note = store.notes.first(where: { $0.id == id && $0.clearedAt == nil }) {
                 card(note, draft: true).id(note.id)
             }
-            ScrollView(.vertical) {
+            BottomFadingScrollView {
                 LazyVStack(spacing: 10) {
                     ForEach(history) { note in card(note, draft: false) }
                 }
                 .padding(.top, 20).padding(.bottom, 40)
                 .contentShape(Rectangle())
             }
-            .scrollIndicators(.hidden).frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .mask {
-                LinearGradient(stops: [.init(color: .black, location: 0),
-                                       .init(color: .black, location: 0.85),
-                                       .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
-            }
-            .background(Color(nsColor: .windowBackgroundColor).opacity(0.01))
         }
         .padding(.top, 14).padding(.bottom, 18)
-        .frame(width: presentation.columns.notes, height: NotePanelLayout.height, alignment: .top)
+        .frame(width: presentation.columns.notes, alignment: .top)
+        .frame(maxHeight: .infinity, alignment: .top)
         .onExitCommand(perform: exit)
         .onAppear { requestFocus(store.composerID) }
         .onChange(of: presentation.composerFocusRequest) { _, _ in requestFocus(store.composerID) }
