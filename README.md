@@ -20,6 +20,7 @@ Initial implementation. Screenshots, clipboard behavior, focus across Spaces, an
 - Right-click the card’s edge for Keep/Unpin and other note actions. **Restore Notes…** in the menu bar reaches the archive even when the saved stack is empty.
 - **⇧⌘2:** select a screen region, run local LightOnOCR-3-1B through MLX, copy the completed result, and automatically save it as a note.
 - Native Settings from the menu bar or **⌘,**, with customizable shortcuts and conflict handling.
+- **⌃⌘B:** black out external displays mirroring the built-in screen; press again to restore their original color output. The connection, resolution, and built-in screen layout stay unchanged. **Black Out External Displays / Restore External Displays** is also in the menu bar, with the current shortcut hint. The menu bar icon changes during blackout. Customize the shortcut in Settings (⌃⌘B also belongs to Xcode’s Analyze action).
 - Choose when inactive notes archive and when archived notes permanently delete: **1h, 12h, 1d, 7d, 30d, 90d, 1y, or Never** for each stage. Both default to seven days. Editing or copying renews inactivity; unfinished drafts, pinned notes, and actively edited notes stay. Changes apply immediately.
 - Autosave across restarts. Opening the panel does not renew every note's lifetime.
 - Clipboard changes made while OCR runs are preserved; use Copy Last OCR Result from the menu.
@@ -31,6 +32,8 @@ Choose **Install OCR Model** from the menu to download the pinned model (approxi
 Notes default to `~/Library/Application Support/Pipit/notes.json`; `draft.json` remembers which note is unfinished. Choose a different notes folder in Settings to move notes, the archive, and the unfinished draft together. Existing note files in a destination folder are never overwritten. If note files change or disappear outside Pipit, autosave stops and shows an error so those changes are preserved; copy any unsaved text before reopening the app. Corrupt notes or draft metadata are preserved and reported. Models live in `~/Library/Application Support/Pipit/Models`. The app imports clipboard text only when asked; it does not maintain clipboard history. OCR produces Markdown. Every successful, nonempty OCR result is saved as a note in your chosen notes folder, including when the clipboard changes during processing. The last result also stays available in the menu until quit.
 
 ## Build
+
+Blackout uses per-display software gamma control and requires a built-in screen with a wired, mirrored external display. Compatibility varies by Mac, macOS, display, and HDR mode; visually test a new setup before relying on blackout. A successful system call cannot prove that the physical display is black. Other brightness/color apps or system changes can override it. Pipit reapplies an active blackout on wake, but a flash during waking cannot be ruled out. Normal quit and update relaunch restore output. Ending mirroring restores connected affected displays; unplugging ends blackout for that display, and a later connection starts normally. Blackout is not remembered across app restarts.
 
 Use Xcode with Swift 6.1 or newer and the `swiftbuild` backend. The pinned runtime has been developed with Swift 6.4. The first OCR build downloads the official checksummed Cmlx binary and pinned upstream sources; model weights are not included.
 

@@ -39,12 +39,13 @@ struct SettingsView: View {
             Section("Keyboard Shortcuts") {
                 LabeledContent("Quick Notes") { ShortcutControl(hotkeys: hotkeys, id: 1, showError: showError) }
                 LabeledContent("Capture Text") { ShortcutControl(hotkeys: hotkeys, id: 2, showError: showError) }
+                LabeledContent("Black Out External Displays") { ShortcutControl(hotkeys: hotkeys, id: 3, showError: showError) }
                 Text("Click a shortcut to change it. Escape cancels.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 540, height: 520)
+        .frame(width: 540, height: 560)
     }
 
     private func chooseFolder() {

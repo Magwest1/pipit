@@ -2,7 +2,9 @@
 
 Automated core tests and complete bundle compilation do not establish interactive behavior. Before the first release, check:
 
-- First launch, both default hotkeys, recording replacements, collisions, and restoration after an unavailable replacement.
+- First launch, all three default hotkeys, recording replacements, collisions, and restoration after an unavailable replacement.
+- With the built-in screen mirrored to a wired external display, use ⌃⌘B and the menu bar's Black Out External Displays / Restore External Displays action. Only the external output must become black (including cursor and HDR video), with no scaling, window movement, or mode switch. Repeat quickly and while OCR runs. The menu shortcut hint must follow Settings changes; the blackout icon and menu state must update independently of OCR/update status. With no eligible display, the menu action is disabled and the shortcut explains the requirement.
+- While blacked out, test sleep/wake, changing mirror source, ending mirroring, and unplug/replug. Wake should reapply blackout, although a wake flash is not guaranteed to be prevented. Ending mirroring restores output. An unplugged display ends its blackout session and must reconnect normally. Normal quit and update relaunch must restore original colors. Test force quit/crash separately; do not assume normal termination cleanup runs. Test with other brightness/color apps and on new Mac/display/HDR combinations before relying on blackout.
 - The 500-point panel opens at the top right of the current display’s usable area. Materials follow light/dark appearance and Reduce Transparency, with no pink gradient or icon controls.
 - Text in every card supports click-to-place-caret, drag-to-select, ⌘C, undo, and direct inline editing. Autosaves preserve selection; switching notes cannot reuse the previous note’s undo contents.
 - ⌘Enter saves the focused draft, leaves it in the stack, and focuses a fresh draft. Return and Shift–Enter stay as line breaks. ⌘Enter on a saved card preserves any unfinished top draft.
