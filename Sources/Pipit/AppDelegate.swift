@@ -9,6 +9,7 @@ import SwiftUI
     private let store = NoteStore()
     private lazy var notes = NotesPanel(store: store)
     private let hotkeys = Hotkeys()
+    private let blackout = DisplayBlackout()
     private let capture = RegionCapture()
     private let ocr = OCRService()
     private let updater = AppUpdater()
@@ -42,7 +43,17 @@ import SwiftUI
         }
         updater.onChange = { [weak self] in self?.refreshStatusIcon() }
         updater.start()
-        hotkeys.action = { [weak self] id in id == 1 ? self?.notes.toggle() : self?.startCapture() }
+        blackout.onChange = { [weak self] in self?.refreshStatusIcon() }
+        blackout.onError = { [weak self] in self?.setStatus("Blackout: \($0)") }
+        blackout.startObserving()
+        hotkeys.action = { [weak self] id in
+            switch HotkeyAction(rawValue: id) {
+            case .notes: self?.notes.toggle()
+            case .capture: self?.startCapture()
+            case .blackout: self?.toggleBlackout()
+            case nil: break
+            }
+        }
         do { try hotkeys.register() } catch { showError(error.localizedDescription) }
         ocr.onStatus = { [weak self] in self?.setStatus($0) }
         store.sweep()
@@ -67,6 +78,10 @@ import SwiftUI
         add("Quick Notes · \(hotkeys.binding(1).label)", #selector(toggleNotes), to: menu)
         add("Restore Notes…", #selector(restoreNotes), to: menu)
         add("Capture Text · \(hotkeys.binding(2).label)", #selector(captureText), to: menu).isEnabled = operation == nil && !ocr.busy && !capturePending
+        let blackoutEntry = add("\(blackout.isActive ? "Restore External Displays" : "Black Out External Displays") · \(hotkeys.binding(3).label)",
+                                #selector(toggleBlackout), to: menu)
+        blackoutEntry.isEnabled = blackout.canToggle
+        blackoutEntry.state = blackout.isActive ? .on : .off
         if ocr.busy || operation != nil { add("Cancel OCR", #selector(cancelOCR), to: menu) }
         if latestText != nil {
             add("Copy Last OCR Result", #selector(copyLast), to: menu)
@@ -100,10 +115,11 @@ import SwiftUI
     }
     private func refreshStatusIcon() {
         let update = updater.availableVersion.map { "Update to Pipit \($0) available" }
-        let symbol = ocr.busy ? "text.viewfinder" : "bird"
+        let symbol = blackout.isActive ? "display.trianglebadge.exclamationmark" : (ocr.busy ? "text.viewfinder" : "bird")
+        let blackoutStatus = blackout.isActive ? " · External displays blacked out" : ""
         updateDot.isHidden = update == nil
-        item?.button?.toolTip = "Pipit · \(status)" + (update.map { " · \($0)" } ?? "")
-        item?.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: update ?? status)
+        item?.button?.toolTip = "Pipit · \(status)" + blackoutStatus + (update.map { " · \($0)" } ?? "")
+        item?.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: blackout.isActive ? "External displays blacked out" : (update ?? status))
         for entry in item?.menu?.items ?? [] where entry.action == #selector(checkForUpdates) {
             entry.title = updater.menuTitle
             entry.isEnabled = updater.canCheckForUpdates
@@ -120,6 +136,10 @@ import SwiftUI
     @objc private func restoreNotes() { notes.showArchive() }
     @objc private func toggleNotes() { notes.toggle() }
     @objc private func captureText() { startCapture() }
+    @objc private func toggleBlackout() {
+        do { try blackout.toggle() }
+        catch { showError(error.localizedDescription) }
+    }
     private func startCapture() {
         guard operation == nil, !ocr.busy, !capturePending else { return }
         guard ocr.installed else { installModel(); return }
@@ -216,7 +236,7 @@ import SwiftUI
     }
     @objc private func showSettings() {
         if settings == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 520),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 560),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "Pipit Settings"; window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: SettingsView(store: store, hotkeys: hotkeys,
@@ -230,7 +250,11 @@ import SwiftUI
         let alert = NSAlert(); alert.messageText = "Pipit"; alert.informativeText = message; alert.runModal()
     }
     @objc private func quit() { NSApp.terminate(nil) }
-    func applicationWillTerminate(_ notification: Notification) { operation?.cancel(); ocr.cancel(); notes.hide(); store.save() }
+    func applicationWillTerminate(_ notification: Notification) {
+        do { try blackout.restore() }
+        catch { CGDisplayRestoreColorSyncSettings() }
+        operation?.cancel(); ocr.cancel(); notes.hide(); store.save()
+    }
 }
 
 /// The badge must not intercept clicks on the status item underneath it.

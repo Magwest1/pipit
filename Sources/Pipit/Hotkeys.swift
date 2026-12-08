@@ -7,6 +7,19 @@ struct KeyBinding: Codable, Equatable {
     var label: String
     static let capture = KeyBinding(key: UInt32(kVK_ANSI_2), modifiers: UInt32(cmdKey | shiftKey), label: "⇧⌘2")
     static let notes = KeyBinding(key: UInt32(kVK_ANSI_1), modifiers: UInt32(cmdKey | shiftKey), label: "⇧⌘1")
+    static let blackout = KeyBinding(key: UInt32(kVK_ANSI_B), modifiers: UInt32(controlKey | cmdKey), label: "⌃⌘B")
+}
+
+enum HotkeyAction: UInt32, CaseIterable {
+    case notes = 1, capture = 2, blackout = 3
+
+    var defaultBinding: KeyBinding {
+        switch self {
+        case .notes: return .notes
+        case .capture: return .capture
+        case .blackout: return .blackout
+        }
+    }
 }
 
 @MainActor final class Hotkeys {
@@ -33,11 +46,12 @@ struct KeyBinding: Codable, Equatable {
     func binding(_ id: UInt32) -> KeyBinding {
         if let data = UserDefaults.standard.data(forKey: "hotkey.\(id)"),
            let binding = try? JSONDecoder().decode(KeyBinding.self, from: data) { return binding }
-        return id == 1 ? .notes : .capture
+        return HotkeyAction(rawValue: id)?.defaultBinding ?? .capture
     }
     func register() throws {
         references.forEach { UnregisterEventHotKey($0) }; references = []
-        for id: UInt32 in [1, 2] {
+        for action in HotkeyAction.allCases {
+            let id = action.rawValue
             let binding = binding(id)
             var ref: EventHotKeyRef?
             let status = RegisterEventHotKey(binding.key, binding.modifiers,
@@ -54,9 +68,11 @@ struct KeyBinding: Codable, Equatable {
         guard !(value.key == UInt32(kVK_ANSI_Comma) && value.modifiers == UInt32(cmdKey)) else {
             throw NSError(domain: "Pipit", code: 1, userInfo: [NSLocalizedDescriptionKey: "⌘, is reserved for Settings. Choose another shortcut."])
         }
-        let other = binding(id == 1 ? 2 : 1)
-        guard value.key != other.key || value.modifiers != other.modifiers else {
-            throw NSError(domain: "Pipit", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose different shortcuts for notes and OCR."])
+        guard !HotkeyAction.allCases.contains(where: { action in
+            let other = binding(action.rawValue)
+            return action.rawValue != id && value.key == other.key && value.modifiers == other.modifiers
+        }) else {
+            throw NSError(domain: "Pipit", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose different shortcuts for notes, OCR, and blackout."])
         }
         let old = binding(id)
         UserDefaults.standard.set(try JSONEncoder().encode(value), forKey: "hotkey.\(id)")
