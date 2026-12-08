@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/Magwest1/pipit/compare/v0.4.1...v0.5.0) (2026-12-08)
+
+
+### Features
+
+* toggle mirrored external display blackout ([#12](https://github.com/Magwest1/pipit/issues/12)) ([5ddf8cd](https://github.com/Magwest1/pipit/commit/5ddf8cd338430fc28fd5ed9b9d9697eb110dae3a))
+
 ## [0.4.1](https://github.com/Magwest1/pipit/compare/v0.4.0...v0.4.1) (2026-11-30)
 
 
